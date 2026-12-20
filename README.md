@@ -17,8 +17,15 @@ Skjulingen håndheves med row level security i databasen (`supabase/migrations/0
 
 ## Oppsett
 1. **Supabase**: lag prosjekt, kjør `supabase/migrations/0001_init.sql` (SQL-editor eller `supabase db push`).
-   Authentication → Providers → Google: legg inn OAuth-klient fra Google Cloud Console.
-   Authentication → URL Configuration: Site URL = produksjons-URL, legg til `https://<domene>/auth/callback`.
+   - Google Cloud Console → APIs & Services → Credentials → OAuth client ID (type *Web application*):
+     - Authorized JavaScript origins: `https://<domene>`
+     - Authorized redirect URIs: `https://<prosjekt-ref>.supabase.co/auth/v1/callback` (Supabase sin, ikke appens)
+     - OAuth consent screen: legg til testbrukere, eller publiser appen, ellers får bare du logge inn.
+   - Supabase → Authentication → Sign In / Providers → Google: slå på, lim inn Client ID og Client Secret.
+   - Supabase → Authentication → URL Configuration: Site URL = `https://<domene>`,
+     Redirect URLs: `https://<domene>/**` (og `http://localhost:3000/**` for lokal utvikling).
+   Havner du på en side på `…supabase.co/auth/v1/authorize` med en JSON-feil, er Google-provideren ikke slått på
+   («Unsupported provider») eller mangler Client ID/Secret.
 2. **Strava**: lag app på https://www.strava.com/settings/api. Authorization Callback Domain = domenet ditt.
 3. **VAPID-nøkler**: `npx web-push generate-vapid-keys`.
 4. **Vercel**: importer repoet og sett miljøvariablene under. Cron i `vercel.json` kjører daglig kl. 07 UTC.
