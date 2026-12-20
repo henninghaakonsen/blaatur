@@ -3,11 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Avatar, Empty, Mountains, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { PoweredByStrava } from "@/components/strava";
 import { criteriaMet, describeCriteria, type WorkoutCriteria } from "@/lib/task-rules";
-import { daysUntil, duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
-import { initialState, ME, type DemoSidequest, type DemoState, type DemoTask, type Role } from "./data";
+import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
+import { initialState, ME, type DemoPlanItem, type DemoSidequest, type DemoState, type DemoTask, type Role } from "./data";
+import { directionsUrl, embedMapUrl, KINDS, parseCoords, revealLabel, REVEAL_OPTIONS } from "@/lib/plan";
+import { osloToUtc } from "@/lib/util";
 
-const KEY = "blatur-demo-v1";
-type Tab = "oversikt" | "sidequests" | "pakkeliste" | "plan" | "hint" | "gjengen";
+const KEY = "blatur-demo-v2";
+type Tab = "oversikt" | "program" | "sidequests" | "pakkeliste" | "plan" | "hint" | "gjengen";
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 export function DemoApp() {
@@ -21,6 +23,7 @@ export function DemoApp() {
   const [tab, setTab] = useState<Tab>("oversikt");
   const [openSq, setOpenSq] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
 
   useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t); }, [toast]);
@@ -32,10 +35,11 @@ export function DemoApp() {
   const isOrg = role === "organizer";
   const update = (fn: (d: DemoState) => DemoState) => setS((prev) => (prev ? fn(prev) : prev));
   const go = (t: Tab) => { setTab(t); setOpenSq(null); window.scrollTo({ top: 0 }); };
-  const switchRole = (r: Role) => { update((d) => ({ ...d, role: r })); if (r === "participant" && (tab === "plan" || tab === "hint")) go("oversikt"); };
+  const switchRole = (r: Role) => { update((d) => ({ ...d, role: r })); if (r === "participant" && (tab === "plan" || tab === "hint")) go("oversikt"); if (r === "organizer" && tab === "program") go("plan"); };
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: "oversikt", label: "Oversikt", icon: "🏠" },
+    ...(!isOrg ? [{ id: "program" as Tab, label: "Program", icon: "📍" }] : []),
     { id: "sidequests", label: "Sidequests", icon: "🚩" },
     { id: "pakkeliste", label: "Pakkeliste", icon: "🎒" },
     ...(isOrg ? [{ id: "plan" as Tab, label: "Plan", icon: "🗺️" }, { id: "hint" as Tab, label: "Hint", icon: "💡" }] : []),
@@ -45,7 +49,15 @@ export function DemoApp() {
   return (
     <div className="min-h-full pb-28">
       <div className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-sun-400 px-4 py-2 text-xs font-semibold text-fjord-950">
-        <span>🧪 Demo: oppdiktede data, lagres bare i nettleseren din</span>
+        <span>🧪 Demo</span>
+        <label className="flex items-center gap-1.5">
+          <span>⏱️</span>
+          <select value={s.clock ?? ""} onChange={(e) => update((d) => ({ ...d, clock: e.target.value || null }))}
+            className="rounded-full bg-white/60 px-2 py-1 font-semibold">
+            <option value="">I dag</option>
+            {CLOCKS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </label>
         <button onClick={() => { localStorage.removeItem(KEY); setS(initialState()); go("oversikt"); }} className="rounded-full bg-white/60 px-2.5 py-1">Nullstill</button>
       </div>
 
@@ -70,16 +82,21 @@ export function DemoApp() {
       </header>
 
       <main className="relative mx-auto -mt-6 flex max-w-2xl flex-col gap-4 px-4">
-        {tab === "oversikt" && <Overview s={s} isOrg={isOrg} me={me} openSq={(id) => { setTab("sidequests"); setOpenSq(id); }} goHint={() => go("hint")} />}
+        {tab === "oversikt" && <Overview s={s} isOrg={isOrg} me={me} openSq={(id) => { setTab("sidequests"); setOpenSq(id); }} goHint={() => go("hint")} openPlace={setPlace} />}
+        {tab === "program" && !isOrg && <Program s={s} openPlace={setPlace} />}
         {tab === "sidequests" && !openSq && <SidequestList s={s} isOrg={isOrg} me={me} open={setOpenSq} update={update} />}
         {tab === "sidequests" && openSq && (
           <SidequestPage s={s} sq={s.sidequests.find((x) => x.id === openSq)!} isOrg={isOrg} me={me} update={update} back={() => setOpenSq(null)} setToast={setToast} />
         )}
         {tab === "pakkeliste" && <Packing s={s} isOrg={isOrg} update={update} />}
-        {tab === "plan" && isOrg && <Plan s={s} update={update} />}
+        {tab === "plan" && isOrg && <Plan s={s} update={update} openPlace={setPlace} />}
         {tab === "hint" && isOrg && <Hints s={s} update={update} setToast={setToast} />}
         {tab === "gjengen" && <Crew s={s} me={me} />}
       </main>
+
+      {place && s.plan.find((p) => p.id === place) && (
+        <PlaceSheet item={s.plan.find((p) => p.id === place)!} isOrg={isOrg} now={nowOf(s)} close={() => setPlace(null)} />
+      )}
 
       {toast && (
         <div className="fixed inset-x-4 top-12 z-40 mx-auto max-w-md rounded-2xl bg-fjord-950 px-4 py-3 text-sm font-medium text-white shadow-xl">{toast}</div>
@@ -102,6 +119,35 @@ export function DemoApp() {
 }
 
 // ---------- logikk ----------
+const CLOCKS = [
+  { value: "2027-09-15T08:00:00.000Z", label: "Dagen før turen" },
+  { value: "2027-09-16T04:45:00.000Z", label: "Avreise 06:45" },
+  { value: "2027-09-16T15:30:00.000Z", label: "Dag 1, 17:30" },
+  { value: "2027-09-17T05:30:00.000Z", label: "Dag 2, 07:30" },
+  { value: "2027-09-18T06:30:00.000Z", label: "Dag 3, 08:30" },
+];
+const nowOf = (s: DemoState) => (s.clock ? new Date(s.clock) : new Date());
+const startOf = (p: DemoPlanItem) => osloToUtc(`${p.day}T${p.time}`);
+const isRevealed = (p: DemoPlanItem, now: Date) =>
+  p.reveal === "immediately" || (p.reveal === "before" && now.getTime() >= startOf(p).getTime() - p.revealMin * 60_000);
+const daysTo = (date: string, now: Date) => {
+  const a = new Date(`${date}T00:00:00`); const b = new Date(now); b.setHours(0, 0, 0, 0);
+  return Math.round((a.getTime() - b.getTime()) / 86_400_000);
+};
+function relTime(target: Date, now: Date) {
+  const min = Math.round((target.getTime() - now.getTime()) / 60_000);
+  if (min < -5) return "pågår nå";
+  if (min <= 5) return "nå";
+  if (min < 60) return `om ${min} min`;
+  if (min < 24 * 60) return `om ${Math.floor(min / 60)} t ${min % 60 ? `${min % 60} min` : ""}`.trim();
+  return `om ${Math.round(min / 1440)} dager`;
+}
+/** Neste (eller pågående) punkt som brukeren får se. */
+function nextItem(s: DemoState, isOrg: boolean, now: Date) {
+  return [...s.plan]
+    .filter((p) => (isOrg || isRevealed(p, now)) && startOf(p).getTime() >= now.getTime() - 60 * 60_000)
+    .sort((a, b) => startOf(a).getTime() - startOf(b).getTime())[0];
+}
 function taskDone(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest) {
   if (t.rule === "manual") return s.manualDone.some((d) => d.taskId === t.id && d.userId === userId);
   return criteriaMet(t.criteria, s.workouts.filter((w) => w.userId === userId), sq.starts_on, sq.ends_on);
@@ -124,9 +170,12 @@ const monday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay(
 const nameOf = (s: DemoState, id: string) => s.people.find((p) => p.id === id)?.name ?? "?";
 
 // ---------- sider ----------
-function Overview({ s, isOrg, me, openSq, goHint }: { s: DemoState; isOrg: boolean; me: string; openSq: (id: string) => void; goHint: () => void }) {
-  const d = daysUntil(s.trip.starts_on);
-  const now = new Date().toISOString();
+function Overview({ s, isOrg, me, openSq, goHint, openPlace }: { s: DemoState; isOrg: boolean; me: string; openSq: (id: string) => void; goHint: () => void; openPlace: (id: string) => void }) {
+  const nowD = nowOf(s);
+  const d = daysTo(s.trip.starts_on, nowD);
+  const now = nowD.toISOString();
+  const next = d <= 1 ? nextItem(s, isOrg, nowD) : undefined;
+  const onTrip = d <= 0 && daysTo(s.trip.ends_on, nowD) >= 0;
   const hints = s.hints.filter((h) => h.publish_at <= now).sort((a, b) => b.publish_at.localeCompare(a.publish_at));
   const scheduled = s.hints.filter((h) => h.publish_at > now).length;
   const sqs = s.sidequests.filter((x) => isOrg || x.published);
@@ -135,8 +184,12 @@ function Overview({ s, isOrg, me, openSq, goHint }: { s: DemoState; isOrg: boole
       <section className="card overflow-hidden p-0">
         <div className="flex items-stretch">
           <div className="flex-1 p-5">
-            <p className="eyebrow text-fjord-500">Avreise om</p>
-            <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight">{d}<span className="ml-2 text-2xl font-semibold text-slate-400">dager</span></p>
+            {onTrip ? (
+              <><p className="eyebrow text-fjord-500">Dag {1 - d} av turen</p><p className="mt-1 font-display text-4xl font-bold">Turen er i gang! 🎉</p></>
+            ) : (
+              <><p className="eyebrow text-fjord-500">Avreise om</p>
+              <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight">{d}<span className="ml-2 text-2xl font-semibold text-slate-400">{d === 1 ? "dag" : "dager"}</span></p></>
+            )}
             <p className="muted mt-2">{isOrg ? `Planen har ${s.plan.length} punkter. ${scheduled} hint ligger klare.` : "Hvor dere skal? Det får du ikke vite her."}</p>
           </div>
           {!isOrg && (
@@ -146,6 +199,8 @@ function Overview({ s, isOrg, me, openSq, goHint }: { s: DemoState; isOrg: boole
           )}
         </div>
       </section>
+
+      {next && <NextCard item={next} now={nowD} open={() => openPlace(next.id)} />}
 
       <section className="card">
         <SectionTitle title="Hint" sub={isOrg ? undefined : "Arrangørene slipper litt etter litt"} action={isOrg && <button onClick={goHint} className="btn-ghost">Administrer</button>} />
@@ -472,43 +527,155 @@ function Packing({ s, isOrg, update }: { s: DemoState; isOrg: boolean; update: (
   );
 }
 
-function Plan({ s, update }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void }) {
-  const days = [...new Set(s.plan.map((p) => p.day))].sort();
+function NextCard({ item, now, open }: { item: DemoPlanItem; now: Date; open: () => void }) {
+  return (
+    <button onClick={open} className="card card-link overflow-hidden p-0 text-left">
+      <div className="flex items-center gap-4 bg-gradient-to-br from-fjord-600 to-fjord-800 p-5 text-white">
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15 text-3xl">{(KINDS[item.kind] ?? "📌").split(" ")[0]}</span>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow text-sun-300">Neste · {relTime(startOf(item), now)}</p>
+          <p className="font-display text-2xl font-bold">{item.title}</p>
+          <p className="text-sm text-fjord-100">kl. {item.time}{item.location ? ` · ${item.location}` : ""}</p>
+        </div>
+        <span className="text-2xl text-fjord-200">›</span>
+      </div>
+      <div className="flex items-center justify-between px-5 py-3 text-sm font-semibold text-fjord-700">
+        <span>📍 Se sted og veibeskrivelse</span>
+      </div>
+    </button>
+  );
+}
+
+function PlanRow({ p, now, isOrg, open }: { p: DemoPlanItem; now: Date; isOrg: boolean; open: () => void }) {
+  const visible = isRevealed(p, now);
+  return (
+    <li className="relative flex gap-3 py-2.5">
+      <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-500">{p.time}</span>
+      <span className="relative z-10 mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white"><span className="h-2.5 w-2.5 rounded-full bg-fjord-500 ring-4 ring-fjord-100" /></span>
+      <button onClick={open} className="min-w-0 flex-1 text-left">
+        <p className="font-semibold">{p.title}</p>
+        {p.location && <p className="text-sm text-slate-500">📍 {p.location}</p>}
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          <span className="chip bg-fjord-50 text-fjord-700">{KINDS[p.kind] ?? p.kind}</span>
+          {isOrg && <span className={`chip ${visible ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{visible ? "👁️ Synlig nå" : `🔒 ${revealLabel(p.reveal, p.revealMin)}`}</span>}
+        </div>
+      </button>
+      <span className="pt-1 text-slate-300">›</span>
+    </li>
+  );
+}
+
+function DayList({ items, now, isOrg, openPlace, update }: { items: DemoPlanItem[]; now: Date; isOrg: boolean; openPlace: (id: string) => void; update?: (f: (d: DemoState) => DemoState) => void }) {
+  const days = [...new Set(items.map((p) => p.day))].sort();
   return (
     <>
-      <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950"><span>🔒</span><span>Kun arrangører ser planen. Bytt til «Deltaker» øverst for å se forskjellen.</span></p>
-      {days.map((day, i) => (
+      {days.map((day) => (
         <section key={day} className="card">
-          <div className="mb-2 flex items-baseline gap-2"><span className="eyebrow text-fjord-500">Dag {i + 1}</span><h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2></div>
+          <div className="mb-2 flex items-baseline gap-2"><h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2></div>
           <ul className="relative flex flex-col before:absolute before:bottom-4 before:left-[4.2rem] before:top-4 before:w-px before:bg-fjord-100">
-            {s.plan.filter((p) => p.day === day).sort((a, b) => a.time.localeCompare(b.time)).map((it) => (
-              <li key={it.id} className="relative flex gap-3 py-2.5">
-                <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-500">{it.time}</span>
-                <span className="relative z-10 mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white"><span className="h-2.5 w-2.5 rounded-full bg-fjord-500 ring-4 ring-fjord-100" /></span>
-                <div className="flex-1">
-                  <p className="font-semibold">{it.title}</p>
-                  <p className="mt-1"><span className="chip bg-fjord-50 text-fjord-700">{it.kind}</span></p>
-                  {it.location && <p className="muted">📍 {it.location}</p>}
-                  {it.note && <p className="mt-1 text-sm">{it.note}</p>}
-                </div>
-                <button onClick={() => update((d) => ({ ...d, plan: d.plan.filter((p) => p.id !== it.id) }))} className="btn-icon" aria-label="Slett">✕</button>
-              </li>
+            {items.filter((p) => p.day === day).sort((a, b) => a.time.localeCompare(b.time)).map((p) => (
+              <div key={p.id} className="flex items-start">
+                <div className="flex-1"><PlanRow p={p} now={now} isOrg={isOrg} open={() => openPlace(p.id)} /></div>
+                {update && <button onClick={() => update((d) => ({ ...d, plan: d.plan.filter((x) => x.id !== p.id) }))} className="btn-icon mt-2" aria-label="Slett">✕</button>}
+              </div>
             ))}
           </ul>
         </section>
       ))}
+    </>
+  );
+}
+
+function Program({ s, openPlace }: { s: DemoState; openPlace: (id: string) => void }) {
+  const now = nowOf(s);
+  const visible = s.plan.filter((p) => isRevealed(p, now));
+  const hidden = s.plan.length - visible.length;
+  return (
+    <>
+      <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">
+        Programmet avsløres litt etter litt. Når noe nærmer seg, dukker det opp her med sted og kart.
+      </p>
+      <DayList items={visible} now={now} isOrg={false} openPlace={openPlace} />
+      {hidden > 0 && <div className="card"><Empty icon="🤫">{hidden} punkter til er fortsatt hemmelige.</Empty></div>}
+    </>
+  );
+}
+
+function PlaceSheet({ item, isOrg, now, close }: { item: DemoPlanItem; isOrg: boolean; now: Date; close: () => void }) {
+  const dir = directionsUrl({ lat: item.lat ?? null, lng: item.lng ?? null, address: item.address ?? null, location: item.location ?? null, map_url: null });
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-fjord-950/50 backdrop-blur-sm sm:items-center" onClick={close}>
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        {item.lat != null && item.lng != null ? (
+          <iframe title={`Kart over ${item.location ?? item.title}`} src={embedMapUrl(item.lat, item.lng)} className="h-56 w-full border-0" loading="lazy" />
+        ) : (
+          <div className="grid h-24 place-items-center bg-fjord-50 text-4xl">{(KINDS[item.kind] ?? "📌").split(" ")[0]}</div>
+        )}
+        <div className="flex flex-col gap-3 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="eyebrow text-fjord-500">{fmtDate(item.day, { weekday: "long", day: "numeric", month: "long" })} · kl. {item.time} · {relTime(startOf(item), now)}</p>
+              <h2 className="mt-1 font-display text-2xl font-bold">{item.title}</h2>
+            </div>
+            <button onClick={close} className="btn-icon" aria-label="Lukk">✕</button>
+          </div>
+          {(item.location || item.address) && (
+            <div className="rounded-2xl bg-fjord-50 p-4">
+              <p className="font-semibold">📍 {item.location}</p>
+              {item.address && <p className="text-sm text-slate-500">{item.address}</p>}
+            </div>
+          )}
+          {item.info && <p className="whitespace-pre-wrap">{item.info}</p>}
+          {dir && <a href={dir} target="_blank" rel="noopener noreferrer" className="btn">🧭 Veibeskrivelse</a>}
+          {isOrg && (
+            <div className="rounded-2xl bg-[#fff1c7] p-4 text-sm text-fjord-950">
+              <p className="font-semibold">🔒 Bare for arrangører</p>
+              <p className="mt-1">{revealLabel(item.reveal, item.revealMin)} · {isRevealed(item, now) ? "deltakerne ser dette nå" : "deltakerne ser ikke dette ennå"}</p>
+              {item.note && <p className="mt-1">Notat: {item.note}</p>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Plan({ s, update, openPlace }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void; openPlace: (id: string) => void }) {
+  const now = nowOf(s);
+  return (
+    <>
+      <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950"><span>🔒</span><span>Deltakerne ser et punkt, med sted og kart, først når det nærmer seg. Bytt til «Deltaker» og bruk ⏱️ øverst for å se det.</span></p>
+      <DayList items={s.plan} now={now} isOrg openPlace={openPlace} update={update} />
       <form className="card grid gap-3" onSubmit={(e) => {
         e.preventDefault(); const f = new FormData(e.currentTarget);
-        update((d) => ({ ...d, plan: [...d.plan, { id: uid(), day: String(f.get("day")), time: String(f.get("time") || "12:00"), kind: "📌 Plan", title: String(f.get("title")), location: String(f.get("location") || "") || undefined }] }));
+        const v = (k: string) => String(f.get(k) ?? "").trim() || undefined;
+        const coords = parseCoords(v("map"));
+        const [reveal, min] = (v("reveal") ?? "before:120").split(":");
+        update((d) => ({ ...d, plan: [...d.plan, {
+          id: uid(), day: v("day")!, time: v("time") ?? "12:00", kind: v("kind") ?? "plan", title: v("title")!,
+          location: v("location"), address: v("address"), lat: coords?.lat, lng: coords?.lng, info: v("info"), note: v("note"),
+          reveal: reveal as DemoPlanItem["reveal"], revealMin: Number(min ?? 0) || 0,
+        }] }));
         e.currentTarget.reset();
       }}>
         <h2 className="h2">Legg til i planen</h2>
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2"><label className="label">Dag</label><input type="date" name="day" required defaultValue={s.trip.starts_on} className="input" /></div>
-          <div><label className="label">Klokka</label><input type="time" name="time" className="input" /></div>
+          <div><label className="label">Klokka</label><input type="time" name="time" required className="input" /></div>
         </div>
-        <input name="title" required placeholder="F.eks. Rafting i Sjoa" className="input" />
-        <input name="location" placeholder="Sted" className="input" />
+        <div className="grid grid-cols-[1fr_8.5rem] gap-3">
+          <div><label className="label">Hva</label><input name="title" required placeholder="F.eks. Lunsj" className="input" /></div>
+          <div><label className="label">Type</label><select name="kind" className="input">{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className="label">Sted</label><input name="location" placeholder="F.eks. Kafé Lofoten" className="input" /></div>
+          <div><label className="label">Adresse</label><input name="address" className="input" /></div>
+        </div>
+        <div><label className="label">Kart (koordinater eller Google Maps-lenke)</label><input name="map" placeholder="68.154, 14.203" className="input" /></div>
+        <div><label className="label">Info til deltakerne</label><textarea name="info" rows={2} className="input" placeholder="Hva de trenger å vite når de kommer dit" /></div>
+        <div><label className="label">Hemmelig notat (bare arrangører)</label><input name="note" className="input" /></div>
+        <div><label className="label">Vis for deltakerne</label>
+          <select name="reveal" defaultValue="before:120" className="input">{REVEAL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
         <button className="btn">Legg til</button>
       </form>
     </>
@@ -516,12 +683,12 @@ function Plan({ s, update }: { s: DemoState; update: (f: (d: DemoState) => DemoS
 }
 
 function Hints({ s, update, setToast }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void; setToast: (t: string) => void }) {
-  const now = new Date().toISOString();
+  const now = nowOf(s).toISOString();
   return (
     <>
       <form className="card grid gap-3" onSubmit={(e) => {
         e.preventDefault(); const f = new FormData(e.currentTarget);
-        update((d) => ({ ...d, hints: [...d.hints, { id: uid(), body: String(f.get("body")), publish_at: new Date().toISOString() }] }));
+        update((d) => ({ ...d, hints: [...d.hints, { id: uid(), body: String(f.get("body")), publish_at: nowOf(d).toISOString() }] }));
         setToast("🔔 Hintet er publisert. I den ekte appen får alle et push-varsel nå.");
         e.currentTarget.reset();
       }}>

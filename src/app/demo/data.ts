@@ -11,12 +11,21 @@ export type DemoState = {
   trip: { name: string; starts_on: string; ends_on: string };
   people: Person[];
   hints: { id: string; body: string; publish_at: string }[];
-  plan: { id: string; day: string; time: string; kind: string; title: string; location?: string; note?: string }[];
+  plan: DemoPlanItem[];
+  clock: string | null; // simulert «nå» (tidsmaskin), null = ekte tid
   packing: { id: string; item: string; category: string; revealed: boolean }[];
   sidequests: DemoSidequest[];
   tasks: DemoTask[];
   manualDone: { taskId: string; userId: string }[];
   workouts: DemoWorkout[];
+};
+
+export type DemoPlanItem = {
+  id: string; day: string; time: string; kind: string; title: string;
+  location?: string; address?: string; lat?: number; lng?: number;
+  info?: string;  // til deltakerne når punktet er avslørt
+  note?: string;  // hemmelig, bare arrangører
+  reveal: "immediately" | "before" | "never"; revealMin: number;
 };
 
 export const ME: Record<Role, string> = { organizer: "kari", participant: "ola" };
@@ -57,6 +66,7 @@ function mockWorkouts(): DemoWorkout[] {
 export function initialState(): DemoState {
   return {
     role: "participant",
+    clock: null,
     trip: { name: "Blåtur 2027", starts_on: "2027-09-16", ends_on: "2027-09-19" },
     people: [
       { id: "kari", name: "Kari Nordmann", role: "organizer" },
@@ -72,13 +82,22 @@ export function initialState(): DemoState {
       { id: "h3", body: "Dere skal nordover. 🧭", publish_at: iso(60, 12) },
     ],
     plan: [
-      { id: "p1", day: "2027-09-16", time: "08:30", kind: "🚌 Transport", title: "Fly til Bodø", location: "Gardermoen", note: "Oppmøte 07:15. Ikke si noe!" },
-      { id: "p2", day: "2027-09-16", time: "13:00", kind: "🚌 Transport", title: "Båt til Lofoten", location: "Bodø havn" },
-      { id: "p3", day: "2027-09-16", time: "19:00", kind: "🍽️ Mat", title: "Velkomstmiddag på rorbu", location: "Henningsvær" },
-      { id: "p4", day: "2027-09-17", time: "09:00", kind: "🧗 Aktivitet", title: "Topptur Festvågtind", note: "541 moh, ca. 3 timer" },
-      { id: "p5", day: "2027-09-17", time: "15:00", kind: "🧗 Aktivitet", title: "Havkajakk" },
-      { id: "p6", day: "2027-09-18", time: "10:00", kind: "🧗 Aktivitet", title: "Surfekurs på Unstad" },
-      { id: "p7", day: "2027-09-19", time: "12:00", kind: "🚌 Transport", title: "Hjemreise" },
+      { id: "p1", day: "2027-09-16", time: "07:15", kind: "transport", title: "Oppmøte på Gardermoen", location: "Oslo lufthavn", address: "Edvard Munchs veg, 2061 Gardermoen", lat: 60.1939, lng: 11.1004,
+        info: "Møt ved innsjekk i avgangshallen. Ta med pass eller førerkort, og pakk for fire dager.", note: "Fly DY 330 kl 08:30. Ikke si destinasjonen!", reveal: "before", revealMin: 1440 },
+      { id: "p2", day: "2027-09-16", time: "13:00", kind: "transport", title: "Båt videre", location: "Bodø havn", address: "Hurtigrutekaia, 8006 Bodø", lat: 67.2866, lng: 14.3770,
+        info: "Vi tar båten videre herfra. Det er kiosk om bord.", note: "Ekspressbåt til Svolvær. Billetter er kjøpt.", reveal: "before", revealMin: 60 },
+      { id: "p3", day: "2027-09-16", time: "19:00", kind: "mat", title: "Velkomstmiddag", location: "Rorbu-restauranten", address: "Henningsvær", lat: 68.1540, lng: 14.2030,
+        info: "Bord til 8 er bestilt. Pent, men ikke for pent.", note: "Tre retter, betalt på forhånd.", reveal: "before", revealMin: 120 },
+      { id: "p4", day: "2027-09-16", time: "22:00", kind: "drikke", title: "Kveldsøl", location: "Klatrekafeen", address: "Henningsvær", lat: 68.1553, lng: 14.2076,
+        info: "Første runde spanderer arrangørene 🍻", reveal: "before", revealMin: 30 },
+      { id: "p5", day: "2027-09-17", time: "09:00", kind: "aktivitet", title: "Topptur", location: "Festvågtind, parkering", address: "Henningsvær", lat: 68.1625, lng: 14.2140,
+        info: "Ca. 3 timer tur/retur. Ta på gode sko, vindjakke og ta med vann.", note: "541 moh. Alternativ ved dårlig vær: Heia.", reveal: "before", revealMin: 120 },
+      { id: "p6", day: "2027-09-17", time: "15:00", kind: "aktivitet", title: "Havkajakk", location: "Lofoten Kajakk", address: "Henningsvær", lat: 68.1516, lng: 14.1985,
+        info: "Tørrdrakt får dere utlevert. Ha på ull under.", reveal: "before", revealMin: 120 },
+      { id: "p7", day: "2027-09-18", time: "10:00", kind: "aktivitet", title: "Surfekurs", location: "Unstad Arctic Surf", address: "Unstad, 8360 Bøstad", lat: 68.2675, lng: 13.5685,
+        info: "Våtdrakt leies på stedet. Ta med badetøy og håndkle.", reveal: "before", revealMin: 120 },
+      { id: "p8", day: "2027-09-19", time: "12:00", kind: "transport", title: "Hjemreise", location: "Leknes lufthavn", address: "8370 Leknes", lat: 68.1525, lng: 13.6094,
+        info: "Fly hjem kl 13:40.", reveal: "immediately", revealMin: 0 },
     ],
     packing: [
       { id: "k1", item: "Gode joggesko", category: "Klær", revealed: true },
