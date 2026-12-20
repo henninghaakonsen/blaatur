@@ -25,9 +25,10 @@ export async function GET(request: NextRequest) {
 
   // Hent historikk fra den tidligste treningsstarten på turene brukeren er med på.
   after(async () => {
-    const { data } = await admin.from("trip_members").select("trips(training_starts_on)").eq("user_id", user.id)
-      .returns<{ trips: { training_starts_on: string } }[]>();
-    const dates = (data ?? []).map((r) => r.trips.training_starts_on).sort();
+    const { data: m } = await admin.from("trip_members").select("trip_id").eq("user_id", user.id);
+    const { data: sqs } = await admin.from("sidequests").select("starts_on").eq("type", "training")
+      .in("trip_id", (m ?? []).map((r) => r.trip_id));
+    const dates = (sqs ?? []).map((r) => r.starts_on as string).sort();
     const from = dates[0] ? new Date(dates[0]) : new Date(Date.now() - 30 * 86_400_000);
     await backfill(user.id, from);
   });

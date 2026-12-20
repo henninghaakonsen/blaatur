@@ -87,10 +87,8 @@ export async function deleteWorkout(id: string) {
 // ---- Tur og gjengen ----
 export async function updateTrip(tripId: string, f: FormData) {
   const { supabase } = await db();
-  const goal = str(f, "weekly_goal_km");
   const { error } = await supabase.from("trips").update({
     name: str(f, "name"), starts_on: str(f, "starts_on"), ends_on: str(f, "ends_on"),
-    training_starts_on: str(f, "training_starts_on"), weekly_goal_km: goal ? Number(goal.replace(",", ".")) : null,
   }).eq("id", tripId);
   check(error);
 }

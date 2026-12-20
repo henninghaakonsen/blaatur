@@ -74,10 +74,6 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
                 <div><label className="label">Fra</label><input type="date" name="starts_on" defaultValue={trip.starts_on} className="input" /></div>
                 <div><label className="label">Til</label><input type="date" name="ends_on" defaultValue={trip.ends_on} className="input" /></div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="label">Treningen teller fra</label><input type="date" name="training_starts_on" defaultValue={trip.training_starts_on} className="input" /></div>
-                <div><label className="label">Ukesmål per person (km)</label><input name="weekly_goal_km" inputMode="decimal" defaultValue={trip.weekly_goal_km ?? ""} className="input" /></div>
-              </div>
               <button className="btn">Lagre</button>
             </form>
           </section>

@@ -97,9 +97,8 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
             <div><label className="label">Fra</label><input type="date" name="starts_on" required defaultValue="2027-09-16" className="input" /></div>
             <div><label className="label">Til</label><input type="date" name="ends_on" required defaultValue="2027-09-19" className="input" /></div>
           </div>
-          <div><label className="label">Treningen teller fra</label><input type="date" name="training_starts_on" className="input" /></div>
           <button className="btn">Opprett tur</button>
-          <p className="muted">Du blir arrangør. Etterpå får du én lenke til deltakere og én til medarrangører.</p>
+          <p className="muted">Du blir arrangør. Etterpå får du én lenke til deltakere og én til medarrangører, og kan legge til sidequests.</p>
         </form>
       </details>
 

@@ -8,7 +8,6 @@ export async function createTrip(formData: FormData) {
     p_name: String(formData.get("name") || "Blåtur"),
     p_starts_on: String(formData.get("starts_on")),
     p_ends_on: String(formData.get("ends_on")),
-    p_training_starts_on: (formData.get("training_starts_on") as string) || null,
   });
   if (error) throw new Error(error.message);
   redirect(`/tur/${data}`);

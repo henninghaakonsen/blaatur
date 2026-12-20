@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { syncActivity } from "@/lib/strava";
 import { sendPushToTrip } from "@/lib/push";
 import { km, sportLabel } from "@/lib/util";
+import { isActive, type Sidequest } from "@/lib/sidequests";
 
 // Strava verifiserer abonnementet med en GET (hub.challenge).
 export async function GET(request: NextRequest) {
@@ -52,14 +53,15 @@ async function announce(userId: string, a: { name: string; sport_type: string; d
   const today = new Date().toISOString().slice(0, 10);
   const [{ data: profile }, { data: memberships }] = await Promise.all([
     admin.from("profiles").select("display_name, share_strava").eq("id", userId).single(),
-    admin.from("trip_members").select("trip_id, trips(ends_on, training_starts_on)").eq("user_id", userId)
-      .returns<{ trip_id: string; trips: { ends_on: string; training_starts_on: string } }[]>(),
+    admin.from("trip_members").select("trip_id, trips(starts_on, sidequests(id, type, starts_on, ends_on, published))").eq("user_id", userId)
+      .returns<{ trip_id: string; trips: { starts_on: string; sidequests: Pick<Sidequest, "id" | "type" | "starts_on" | "ends_on" | "published">[] } }[]>(),
   ]);
   if (!profile?.share_strava) return; // bare varsle om økter brukeren har valgt å dele
   const name = profile?.display_name?.split(" ")[0] ?? "Noen";
   const what = a.distance > 0 ? `${km(a.distance)} km ${sportLabel(a.sport_type).toLowerCase()}` : sportLabel(a.sport_type).toLowerCase();
   for (const m of memberships ?? []) {
-    if (m.trips.ends_on < today || m.trips.training_starts_on > today) continue;
-    await sendPushToTrip(m.trip_id, { title: `${name} har trent 💪`, body: `${what}: ${a.name}`, url: `/tur/${m.trip_id}/trening`, tag: `workout-${userId}` }, { exceptUserId: userId });
+    const sq = m.trips.sidequests.find((s) => s.type === "training" && s.published && isActive(s, m.trips.starts_on, today));
+    if (!sq) continue;
+    await sendPushToTrip(m.trip_id, { title: `${name} har trent 💪`, body: `${what}: ${a.name}`, url: `/tur/${m.trip_id}/sidequests/${sq.id}`, tag: `workout-${userId}` }, { exceptUserId: userId });
   }
 }

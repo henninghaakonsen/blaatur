@@ -4,7 +4,6 @@ import { getUser } from "@/lib/supabase/server";
 export type Role = "organizer" | "participant";
 export type Trip = {
   id: string; name: string; starts_on: string; ends_on: string;
-  training_starts_on: string; weekly_goal_km: number | null;
 };
 
 /** Henter tur + min rolle. 404 hvis jeg ikke er medlem (RLS skjuler turen). */
