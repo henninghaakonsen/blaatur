@@ -113,6 +113,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
         <h2 className="h2">Varsler</h2>
         <p className="muted">Få beskjed når arrangørene slipper hint, når gjengen trener, og en ukesoppsummering.</p>
         <PushToggle />
+        <Link href="/installer" className="text-sm font-semibold text-fjord-600 underline">📲 Slik installerer du appen og slår på varsler</Link>
       </section>
     </>
   );
