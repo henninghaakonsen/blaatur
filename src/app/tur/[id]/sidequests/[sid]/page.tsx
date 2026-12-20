@@ -1,45 +1,162 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getTripContext } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
+import { describeCriteria } from "@/lib/task-rules";
+import { sidequestEnd, type Sidequest, type Task } from "@/lib/sidequests";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
-import { Avatar, Empty, SPORT_EMOJI } from "@/components/ui";
-import { addManualWorkout, deleteWorkout } from "../actions";
+import { Avatar, Empty, SectionTitle, SPORT_EMOJI } from "@/components/ui";
+import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask } from "../../actions";
 
-export default function TrainingPage(props: PageProps<"/tur/[id]/trening">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Training params={props.params} searchParams={props.searchParams} /></Suspense>;
+type P = PageProps<"/tur/[id]/sidequests/[sid]">;
+
+export default function SidequestPage(props: P) {
+  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Page params={props.params} searchParams={props.searchParams} /></Suspense>;
 }
 
 type Row = { user_id: string; display_name: string; avatar_url: string | null; distance_m: number; moving_time_s: number; workouts: number };
+type PointsRow = { user_id: string; display_name: string; avatar_url: string | null; points: number; tasks_done: number };
 type Workout = { id: string; user_id: string; source: string; strava_id: number | null; sport_type: string; name: string; distance_m: number; moving_time_s: number; started_at: string; profiles: { display_name: string } };
+type Done = { task_id: string; user_id: string; source: string; profiles: { display_name: string; avatar_url: string | null } };
 
 function mondayThisWeek() {
-  const d = new Date();
-  const oslo = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Oslo" }));
-  const diff = (oslo.getDay() + 6) % 7;
-  oslo.setDate(oslo.getDate() - diff);
+  const oslo = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Oslo" }));
+  oslo.setDate(oslo.getDate() - ((oslo.getDay() + 6) % 7));
   return oslo.toISOString().slice(0, 10);
 }
 
-async function Training({ params, searchParams }: { params: PageProps<"/tur/[id]/trening">["params"]; searchParams: PageProps<"/tur/[id]/trening">["searchParams"] }) {
-  const { id } = await params;
+async function Page({ params, searchParams }: { params: P["params"]; searchParams: P["searchParams"] }) {
+  const { id, sid } = await params;
   const sp = await searchParams;
   const period = sp.periode === "uke" ? "uke" : "totalt";
-  const { supabase, user, trip } = await getTripContext(id);
-  const weekStart = mondayThisWeek();
-
-  const { data: memberIds } = await supabase.from("trip_members").select("user_id").eq("trip_id", id);
-  const [{ data: board }, { data: weekBoard }, { data: feed }, { data: strava }] = await Promise.all([
-    supabase.rpc("trip_leaderboard", { p_trip: id, ...(period === "uke" ? { p_from: `${weekStart}T00:00:00+01:00` } : {}) }) as unknown as Promise<{ data: Row[] | null }>,
-    supabase.rpc("trip_leaderboard", { p_trip: id, p_from: `${weekStart}T00:00:00+01:00` }) as unknown as Promise<{ data: Row[] | null }>,
-    supabase.from("workouts").select("id, user_id, source, strava_id, sport_type, name, distance_m, moving_time_s, started_at, profiles(display_name)")
-      .in("user_id", (memberIds ?? []).map((m) => m.user_id)).gte("started_at", trip.training_starts_on)
-      .order("started_at", { ascending: false }).limit(15).returns<Workout[]>(),
-    createAdminClient().from("strava_accounts").select("user_id").eq("user_id", user.id).maybeSingle(),
+  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
+  const { data: sq } = await supabase.from("sidequests").select("*").eq("id", sid).eq("trip_id", id).maybeSingle<Sidequest>();
+  if (!sq) notFound();
+  const { data: tasks } = await supabase.from("sidequest_tasks").select("*").eq("sidequest_id", sid).order("sort").order("created_at").returns<Task[]>();
+  const taskIds = (tasks ?? []).map((t) => t.id);
+  const [{ data: done }, { data: points }] = await Promise.all([
+    supabase.from("task_completions").select("task_id, user_id, source, profiles(display_name, avatar_url)").in("task_id", taskIds).returns<Done[]>(),
+    supabase.rpc("sidequest_points", { p_sidequest: sid }) as unknown as Promise<{ data: PointsRow[] | null }>,
   ]);
+  const until = sidequestEnd(sq, trip.starts_on);
+
+  return (
+    <>
+      <Link href={`/tur/${id}/sidequests`} className="self-start rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</Link>
+      <section className="card">
+        <div className="flex items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
+          <div className="flex-1">
+            <h2 className="font-display text-2xl font-bold">{sq.title}</h2>
+            {sq.description && <p className="muted">{sq.description}</p>}
+            <p className="mt-1 text-xs text-slate-400">{fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
+          </div>
+        </div>
+        {isOrganizer && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={setSidequestPublished.bind(null, sid, !sq.published)}>
+              <button className={`chip ${sq.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{sq.published ? "👁️ Synlig for deltakerne" : "🔒 Skjult for deltakerne"}</button>
+            </form>
+            <form action={deleteSidequest.bind(null, id, sid)}><button className="chip bg-red-50 text-red-600">Slett sidequest</button></form>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <SectionTitle title="Oppgaver" sub={(tasks ?? []).some((t) => t.rule === "workout") ? "⚡-oppgaver løses automatisk når økta kommer inn" : undefined} />
+        <ul className="flex flex-col gap-2">
+          {(tasks ?? []).map((t) => {
+            const mine = (done ?? []).find((c) => c.task_id === t.id && c.user_id === user.id);
+            const others = (done ?? []).filter((c) => c.task_id === t.id && c.user_id !== user.id);
+            const box = `mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm font-bold ${mine ? "bg-emerald-500 text-white" : "bg-white ring-2 ring-fjord-200"}`;
+            return (
+              <li key={t.id} className={`flex items-start gap-3 rounded-2xl p-3 ${mine ? "bg-emerald-50" : "bg-fjord-50"}`}>
+                {t.rule === "manual" ? (
+                  <form action={toggleTask.bind(null, t.id, !!mine)}><button className={box} aria-label={mine ? "Angre" : "Kryss av"}>{mine ? "✓" : ""}</button></form>
+                ) : (
+                  <span className={box}>{mine ? "✓" : "⚡"}</span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className={`font-semibold ${mine ? "text-emerald-900" : ""}`}>{t.title}</p>
+                  <p className="text-xs text-slate-500">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : t.description ?? "Kryss av selv når du har gjort det"}</p>
+                  {others.length > 0 && (
+                    <div className="mt-1.5 flex items-center gap-1">
+                      <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
+                      <span className="text-xs text-slate-500">{others.length === 1 ? `${others[0].profiles.display_name.split(" ")[0]} har klart den` : `${others.length} andre har klart den`}</span>
+                    </div>
+                  )}
+                </div>
+                <span className="chip bg-white text-fjord-700">{t.points}p</span>
+                {isOrganizer && <form action={deleteTask.bind(null, t.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>}
+              </li>
+            );
+          })}
+          {!(tasks ?? []).length && <Empty icon="📝">Ingen oppgaver ennå.</Empty>}
+        </ul>
+        {isOrganizer && (
+          <details className="mt-3 rounded-2xl bg-fjord-50 p-4">
+            <summary className="cursor-pointer font-semibold text-fjord-700">+ Ny oppgave</summary>
+            <form action={addTask.bind(null, sid)} className="mt-3 grid gap-3">
+              <div className="grid grid-cols-[1fr_5rem] gap-3">
+                <div><label className="label">Oppgave</label><input name="title" required className="input bg-white" placeholder="F.eks. Løp en halvmaraton" /></div>
+                <div><label className="label">Poeng</label><input name="points" type="number" min="0" defaultValue={1} className="input bg-white" /></div>
+              </div>
+              <fieldset className="flex gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="radio" name="rule" value="manual" defaultChecked /> Kryss av selv</label>
+                <label className="flex items-center gap-2"><input type="radio" name="rule" value="workout" /> ⚡ Fra trening</label>
+              </fieldset>
+              <p className="text-xs text-slate-500">Feltene under brukes bare for «Fra trening». Tomme felt betyr ingen krav.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">Aktivitet</label><select name="sport" className="input bg-white"><option value="">Alle</option>{Object.entries(SPORT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+                <div><label className="label">Periode</label><select name="window" className="input bg-white"><option value="total">Hele perioden</option><option value="week">Innenfor én uke</option></select></div>
+                <div><label className="label">Min. km per økt</label><input name="min_km" inputMode="decimal" className="input bg-white" /></div>
+                <div><label className="label">Min. minutter per økt</label><input name="min_minutes" inputMode="numeric" className="input bg-white" /></div>
+                <div><label className="label">Antall økter</label><input name="count" inputMode="numeric" placeholder="1" className="input bg-white" /></div>
+                <div><label className="label">Km til sammen</label><input name="sum_km" inputMode="decimal" className="input bg-white" /></div>
+              </div>
+              <button className="btn">Legg til oppgave</button>
+            </form>
+          </details>
+        )}
+      </section>
+
+      <section className="card">
+        <SectionTitle title="Poengliste" />
+        <ol className="flex flex-col gap-1">
+          {(points ?? []).map((r, i) => (
+            <li key={r.user_id} className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${r.user_id === user.id ? "bg-fjord-50" : ""}`}>
+              <span className="w-6 text-center text-sm font-bold text-slate-400">{i < 3 && r.points > 0 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
+              <Avatar name={r.display_name} url={r.avatar_url} size={34} />
+              <span className={`flex-1 ${r.user_id === user.id ? "font-bold" : "font-medium"}`}>{r.display_name}</span>
+              <span className="text-xs text-slate-400">{r.tasks_done} oppg.</span>
+              <span className="w-14 text-right font-display font-bold">{r.points} p</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {sq.show_distance_board && <Distance sq={sq} tripId={id} userId={user.id} period={period} until={until} />}
+    </>
+  );
+}
+
+async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; tripId: string; userId: string; period: "uke" | "totalt"; until: string }) {
+  const { supabase, user } = await getTripContext(tripId);
+  const weekStart = mondayThisWeek();
+  const { data: memberIds } = await supabase.from("trip_members").select("user_id").eq("trip_id", tripId);
+  const [{ data: board }, { data: weekBoard }, { data: feed }, { data: strava }] = await Promise.all([
+    supabase.rpc("sidequest_distance", { p_sidequest: sq.id, ...(period === "uke" ? { p_from: `${weekStart}T00:00:00+01:00` } : {}) }) as unknown as Promise<{ data: Row[] | null }>,
+    supabase.rpc("sidequest_distance", { p_sidequest: sq.id, p_from: `${weekStart}T00:00:00+01:00` }) as unknown as Promise<{ data: Row[] | null }>,
+    supabase.from("workouts").select("id, user_id, source, strava_id, sport_type, name, distance_m, moving_time_s, started_at, profiles(display_name)")
+      .in("user_id", (memberIds ?? []).map((m) => m.user_id)).gte("started_at", sq.starts_on).lte("started_at", `${until}T23:59:59`)
+      .order("started_at", { ascending: false }).limit(15).returns<Workout[]>(),
+    createAdminClient().from("strava_accounts").select("user_id").eq("user_id", userId).maybeSingle(),
+  ]);
+  const trip = { training_starts_on: sq.starts_on };
   const max = Math.max(1, ...(board ?? []).map((r) => Number(r.distance_m)));
-  const goal = trip.weekly_goal_km ? Number(trip.weekly_goal_km) : null;
+  const goal = sq.config.weekly_goal_km ? Number(sq.config.weekly_goal_km) : null;
   const myWeekKm = Number((weekBoard ?? []).find((r) => r.user_id === user.id)?.distance_m ?? 0) / 1000;
 
   return (
@@ -70,7 +187,7 @@ async function Training({ params, searchParams }: { params: PageProps<"/tur/[id]
       <section className="card">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="h2">Toppliste</h2>
+            <h2 className="h2">Kilometer</h2>
             <p className="muted">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(trip.training_starts_on, { day: "numeric", month: "short" })}`}</p>
           </div>
           <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">

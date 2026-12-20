@@ -8,6 +8,15 @@ Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Ho
 - **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
 Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_init.sql`), ikke bare i UI.
 
+## Sidequests
+Turen er hovedsaken. Arrangørene kan legge til **sidequests**: utfordringer fram mot turen (trening, ferdigheter, hva som helst).
+En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening**
+(f.eks. «løp 10 km på én tur» eller «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn
+(trigger på `workouts`, se `supabase/migrations/0002_sidequests.sql`). Sidequests kan også vise km-toppliste og treningsfeed.
+
+## Demo
+`/demo` viser hele konseptet med oppdiktede data, uten innlogging, Supabase eller Strava. Alt lagres bare i nettleseren.
+
 ## Strava
 - Hver bruker kobler egen konto (scope `read,activity:read`; «Bare meg»-økter hentes aldri).
 - Strava-vilkårene sier at en brukers Strava-data bare kan vises til andre med uttrykkelig samtykke.
@@ -16,7 +25,7 @@ Skjulingen håndheves med row level security i databasen (`supabase/migrations/0
 - Nye Strava-apper kan bare koble til 1 utøver før Strava godkjenner økt kapasitet. Søk tidlig.
 
 ## Oppsett
-1. **Supabase**: lag prosjekt, kjør `supabase/migrations/0001_init.sql` (SQL-editor eller `supabase db push`).
+1. **Supabase**: lag prosjekt, kjør migreringene i `supabase/migrations/` i rekkefølge (SQL-editor eller `supabase db push`).
    - Google Cloud Console → APIs & Services → Credentials → OAuth client ID (type *Web application*):
      - Authorized JavaScript origins: `https://<domene>`
      - Authorized redirect URIs: `https://<prosjekt-ref>.supabase.co/auth/v1/callback` (Supabase sin, ikke appens)

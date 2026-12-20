@@ -21,9 +21,9 @@ async function weeklySummaries() {
   const today = new Date().toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data: sqs } = await admin.from("sidequests")
-    .select("id, title, type, starts_on, ends_on, published, trips(id, name, starts_on)")
-    .eq("type", "training").eq("published", true).lte("starts_on", today)
-    .returns<(Pick<Sidequest, "id" | "title" | "type" | "starts_on" | "ends_on" | "published"> & { trips: { id: string; name: string; starts_on: string } })[]>();
+    .select("id, title, starts_on, ends_on, published, trips(id, name, starts_on)")
+    .eq("show_distance_board", true).eq("published", true).lte("starts_on", today)
+    .returns<(Pick<Sidequest, "id" | "title" | "starts_on" | "ends_on" | "published"> & { trips: { id: string; name: string; starts_on: string } })[]>();
   const active = (sqs ?? []).filter((s) => isActive(s, s.trips.starts_on, today));
   for (const sq of active) {
     const t = sq.trips;

@@ -30,6 +30,14 @@ type TripRow = { role: "organizer" | "participant"; trips: { id: string; name: s
 
 async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const sp = await searchParams;
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    return (
+      <section className="card flex flex-col gap-3">
+        <p>Innlogging er ikke satt opp ennå. Du kan likevel prøve hvordan appen fungerer:</p>
+        <Link href="/demo" className="btn">🧪 Åpne demoen</Link>
+      </section>
+    );
+  }
   const { supabase, user } = await getUser();
 
   if (!user) {
@@ -43,6 +51,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <p className="muted">Logg inn for å se turene du er med på, følge treningen til gjengen og få hint når arrangørene slipper dem.</p>
         {sp.feil && <p className="text-sm text-red-600">Innloggingen feilet. Prøv igjen.</p>}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />
+        <Link href="/demo" className="btn-ghost py-3">🧪 Prøv demoen uten å logge inn</Link>
       </section>
     );
   }

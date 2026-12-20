@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Fornyer Supabase-sesjonen på hver forespørsel og sender uinnloggede til forsiden.
 export async function proxy(request: NextRequest) {
+  // Demoen trenger verken innlogging eller Supabase, og skal virke før noe er satt opp.
+  if (request.nextUrl.pathname.startsWith("/demo") || !process.env.NEXT_PUBLIC_SUPABASE_URL) return NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

@@ -1,14 +1,12 @@
-export type SidequestType = "training";
+import type { WorkoutCriteria } from "@/lib/task-rules";
 
 export type Sidequest = {
-  id: string; trip_id: string; type: SidequestType; title: string; description: string | null; emoji: string;
-  starts_on: string; ends_on: string | null; config: { weekly_goal_km?: number }; published: boolean; sort: number;
+  id: string; trip_id: string; title: string; description: string | null; emoji: string;
+  starts_on: string; ends_on: string | null; show_distance_board: boolean;
+  config: { weekly_goal_km?: number }; published: boolean; sort: number;
 };
-
-/** Typene arrangørene kan velge. Legg til nye her (og i check-constrainten i databasen). */
-export const SIDEQUEST_TYPES: Record<SidequestType, { label: string; emoji: string; description: string }> = {
-  training: { label: "Trening", emoji: "🏃", description: "Felles toppliste med økter fra Strava og manuelle økter." },
-};
+export type Task = { id: string; sidequest_id: string; title: string; description: string | null; points: number; rule: "manual" | "workout"; criteria: WorkoutCriteria; sort: number };
+export type Completion = { task_id: string; user_id: string; source: "manual" | "workout" };
 
 /** Siste dag sidequesten gjelder: egen sluttdato, ellers dagen før turen. */
 export const sidequestEnd = (sq: Pick<Sidequest, "ends_on">, tripStartsOn: string) => {

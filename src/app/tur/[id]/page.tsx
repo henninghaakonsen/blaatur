@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getTripContext } from "@/lib/trip";
 import { after } from "next/server";
-import { daysUntil, fmtDate, km } from "@/lib/util";
+import { daysUntil, fmtDate } from "@/lib/util";
 import { notifyDueHints } from "@/lib/push";
 import { Empty, SectionTitle } from "@/components/ui";
 
@@ -16,17 +16,20 @@ export default function TripPage(props: PageProps<"/tur/[id]">) {
 
 async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }) {
   const { id } = await params;
-  const { supabase, trip, isOrganizer } = await getTripContext(id);
+  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
   // Sender varsler for planlagte hint som har passert tidspunktet (i tillegg til cron).
   after(() => notifyDueHints().catch(() => {}));
   const nowIso = new Date().toISOString();
-  const [{ data: hints }, { data: board }] = await Promise.all([
-    // Arrangører ser også planlagte hint, men oversikten viser bare publiserte.
+  const [{ data: hints }, { data: sqs }, { data: scheduled }, { data: planCount }] = await Promise.all([
     supabase.from("hints").select("id, body, publish_at").eq("trip_id", id).lte("publish_at", nowIso).order("publish_at", { ascending: false }),
-    supabase.rpc("trip_leaderboard", { p_trip: id }),
+    supabase.from("sidequests").select("id, title, emoji, published, sidequest_tasks(id, points)").eq("trip_id", id).order("sort").order("created_at")
+      .returns<{ id: string; title: string; emoji: string; published: boolean; sidequest_tasks: { id: string; points: number }[] }[]>(),
+    isOrganizer ? supabase.from("hints").select("id").eq("trip_id", id).gt("publish_at", nowIso) : Promise.resolve({ data: [] }),
+    isOrganizer ? supabase.from("plan_items").select("id").eq("trip_id", id) : Promise.resolve({ data: [] }),
   ]);
+  const { data: mine } = await supabase.from("task_completions").select("task_id").eq("user_id", user.id);
+  const doneIds = new Set((mine ?? []).map((c) => c.task_id as string));
   const d = daysUntil(trip.starts_on);
-  const totalKm = (board ?? []).reduce((s: number, r: { distance_m: number }) => s + Number(r.distance_m), 0);
 
   const weeks = Math.floor(d / 7);
   const ongoing = d <= 0 && daysUntil(trip.ends_on) >= 0;
@@ -42,7 +45,9 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
                 <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight text-ink">
                   {d}<span className="ml-2 text-2xl font-semibold text-slate-400">dager</span>
                 </p>
-                <p className="muted mt-2">Det er {weeks} uker og {d % 7} dager. Rekker fint å komme i form!</p>
+                <p className="muted mt-2">
+                  {isOrganizer ? `Planen har ${planCount?.length ?? 0} punkter, og ${scheduled?.length ?? 0} hint ligger klare.` : `Det er ${weeks} uker og ${d % 7} dager.`}
+                </p>
               </>
             ) : ongoing ? (
               <p className="font-display text-3xl font-bold">Turen er i gang! 🎉</p>
@@ -79,15 +84,35 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
         )}
       </section>
 
-      <Link href={`/tur/${id}/trening`} className="card card-link flex items-center gap-4 bg-gradient-to-br from-fjord-600 to-fjord-800 text-white">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 text-2xl">🏃</span>
-        <div className="flex-1">
-          <p className="eyebrow text-fjord-200">Gjengen totalt</p>
-          <p className="font-display text-3xl font-bold">{km(totalKm)} km</p>
-          <p className="text-sm text-fjord-200">siden {fmtDate(trip.training_starts_on, { day: "numeric", month: "long" })}</p>
+      {(sqs ?? []).length > 0 && (
+        <div>
+          <div className="mb-2 flex items-center justify-between px-1">
+            <p className="eyebrow text-fjord-500">Sidequests</p>
+            <Link href={`/tur/${id}/sidequests`} className="text-sm font-semibold text-fjord-600">Se alle</Link>
+          </div>
+          <div className="flex flex-col gap-3">
+            {sqs!.map((sq) => {
+              const ts = sq.sidequest_tasks;
+              const done = ts.filter((t) => doneIds.has(t.id));
+              const pts = done.reduce((a, t) => a + t.points, 0);
+              const max = ts.reduce((a, t) => a + t.points, 0);
+              return (
+                <Link key={sq.id} href={`/tur/${id}/sidequests/${sq.id}`} className="card card-link flex items-center gap-4">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-fjord-50 text-2xl">{sq.emoji}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-lg font-bold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-500">Skjult</span>}</p>
+                    <p className="muted">{done.length} av {ts.length} oppgaver · {pts} av {max} poeng</p>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fjord-50">
+                      <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${max ? (pts / max) * 100 : 0}%` }} />
+                    </div>
+                  </div>
+                  <span className="text-xl text-slate-300" aria-hidden>›</span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
-        <span className="text-2xl text-fjord-200" aria-hidden>›</span>
-      </Link>
+      )}
     </>
   );
 }

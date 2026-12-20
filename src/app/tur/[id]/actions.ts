@@ -107,3 +107,50 @@ export async function removeMember(tripId: string, userId: string) {
   if (userId === user.id) redirect("/");
   refresh();
 }
+
+// ---- Sidequests (RLS: arrangører lager og endrer) ----
+export async function createSidequest(tripId: string, f: FormData) {
+  const { supabase } = await db();
+  const goal = str(f, "weekly_goal_km");
+  const { data, error } = await supabase.from("sidequests").insert({
+    trip_id: tripId, title: str(f, "title"), description: str(f, "description"), emoji: str(f, "emoji") ?? "⭐",
+    starts_on: str(f, "starts_on") ?? new Date().toISOString().slice(0, 10), ends_on: str(f, "ends_on"),
+    show_distance_board: f.get("show_distance_board") === "on", published: f.get("published") === "on",
+    config: goal ? { weekly_goal_km: Number(goal.replace(",", ".")) } : {},
+  }).select("id").single();
+  if (error) throw new Error(error.message);
+  redirect(`/tur/${tripId}/sidequests/${data.id}`);
+}
+export async function setSidequestPublished(id: string, published: boolean) {
+  const { supabase } = await db();
+  check((await supabase.from("sidequests").update({ published }).eq("id", id)).error);
+}
+export async function deleteSidequest(tripId: string, id: string) {
+  const { supabase } = await db();
+  const { error } = await supabase.from("sidequests").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  redirect(`/tur/${tripId}/sidequests`);
+}
+export async function addTask(sidequestId: string, f: FormData) {
+  const { supabase } = await db();
+  const num = (k: string) => { const v = Number(String(f.get(k) ?? "").replace(",", ".")); return v > 0 ? v : undefined; };
+  const rule = f.get("rule") === "workout" ? "workout" : "manual";
+  const sport = str(f, "sport");
+  const criteria = rule === "workout"
+    ? { sports: sport ? [sport] : [], min_km: num("min_km"), min_minutes: num("min_minutes"), count: num("count"), sum_km: num("sum_km"), window: f.get("window") === "week" ? "week" : "total" }
+    : {};
+  check((await supabase.from("sidequest_tasks").insert({
+    sidequest_id: sidequestId, title: str(f, "title"), description: str(f, "description"), points: num("points") ?? 1, rule, criteria,
+  })).error);
+}
+export async function deleteTask(id: string) {
+  const { supabase } = await db();
+  check((await supabase.from("sidequest_tasks").delete().eq("id", id)).error);
+}
+export async function toggleTask(taskId: string, done: boolean) {
+  const { supabase, user } = await db();
+  const { error } = done
+    ? await supabase.from("task_completions").delete().eq("task_id", taskId).eq("user_id", user.id).eq("source", "manual")
+    : await supabase.from("task_completions").insert({ task_id: taskId, user_id: user.id, source: "manual" });
+  check(error);
+}

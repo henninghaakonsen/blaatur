@@ -1,9 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 /** Supabase-klient som kjører som innlogget bruker (RLS gjelder). */
 export async function createClient() {
+  await connection(); // alltid per forespørsel, aldri forhåndsrendret
   const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
