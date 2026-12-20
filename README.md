@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Blåtur
 
-## Getting Started
+PWA for en vennegjeng: arrangørene planlegger en hemmelig tur, deltakerne trener mot den.
+Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Hostes på Vercel.
 
-First, run the development server:
+## Roller
+- **Arrangør**: ser og redigerer plan, pakkeliste og hint, og styrer invitasjoner.
+- **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
+Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_init.sql`), ikke bare i UI.
 
-```bash
+## Strava
+- Hver bruker kobler egen konto (scope `read,activity:read`; «Bare meg»-økter hentes aldri).
+- Strava-vilkårene sier at en brukers Strava-data bare kan vises til andre med uttrykkelig samtykke.
+  Derfor ser andre Strava-øktene dine først når du har trykket «Del Strava-øktene mine med gjengen» på profilen.
+  Manuelle økter deles alltid med turkameratene.
+- Nye Strava-apper kan bare koble til 1 utøver før Strava godkjenner økt kapasitet. Søk tidlig.
+
+## Oppsett
+1. **Supabase**: lag prosjekt, kjør `supabase/migrations/0001_init.sql` (SQL-editor eller `supabase db push`).
+   Authentication → Providers → Google: legg inn OAuth-klient fra Google Cloud Console.
+   Authentication → URL Configuration: Site URL = produksjons-URL, legg til `https://<domene>/auth/callback`.
+2. **Strava**: lag app på https://www.strava.com/settings/api. Authorization Callback Domain = domenet ditt.
+3. **VAPID-nøkler**: `npx web-push generate-vapid-keys`.
+4. **Vercel**: importer repoet og sett miljøvariablene under. Cron i `vercel.json` kjører daglig kl. 07 UTC.
+5. **Strava-webhook** (én gang, etter deploy):
+   ```sh
+   curl -X POST https://www.strava.com/api/v3/push_subscriptions \
+     -F client_id=$STRAVA_CLIENT_ID -F client_secret=$STRAVA_CLIENT_SECRET \
+     -F callback_url=https://<domene>/api/strava/webhook -F verify_token=$STRAVA_VERIFY_TOKEN
+   ```
+   Sett id-en du får tilbake som `STRAVA_SUBSCRIPTION_ID`.
+
+| Variabel | Hva |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Fra Supabase → Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | Hemmelig. Brukes kun på server (webhook, varsler) |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Fra Strava-appen |
+| `STRAVA_VERIFY_TOKEN` | Valgfri tilfeldig streng |
+| `STRAVA_SUBSCRIPTION_ID` | Fra webhook-registreringen |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |
+| `CRON_SECRET` | Tilfeldig streng, Vercel sender den til cron-ruta |
+
+## Lokalt
+```sh
+npm install
+npx supabase start          # krever Docker
+cp .env.example .env.local  # fyll inn verdiene fra `supabase status`
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+Google-innlogging lokalt krever at Google-provideren er satt opp i `supabase/config.jsonc`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Varsler
+- Nytt hint (umiddelbart, eller når et planlagt hint passerer tidspunktet).
+- Når noen som deler Strava-økter laster opp en ny økt.
+- Ukesoppsummering mandager.
+På iPhone må appen legges til på hjemskjermen (iOS 16.4+) før varsler kan slås på.

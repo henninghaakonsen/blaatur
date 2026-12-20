@@ -1,0 +1,65 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { after } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { syncActivity } from "@/lib/strava";
+import { sendPushToTrip } from "@/lib/push";
+import { km, sportLabel } from "@/lib/util";
+
+// Strava verifiserer abonnementet med en GET (hub.challenge).
+export async function GET(request: NextRequest) {
+  const sp = request.nextUrl.searchParams;
+  if (sp.get("hub.mode") === "subscribe" && sp.get("hub.verify_token") === process.env.STRAVA_VERIFY_TOKEN) {
+    return NextResponse.json({ "hub.challenge": sp.get("hub.challenge") });
+  }
+  return new NextResponse("Forbidden", { status: 403 });
+}
+
+type StravaEvent = {
+  object_type: "activity" | "athlete"; object_id: number; aspect_type: "create" | "update" | "delete";
+  owner_id: number; subscription_id: number; updates?: Record<string, string>;
+};
+
+// Strava krever svar innen 2 sekunder, så selve jobben gjøres etter at vi har svart.
+export async function POST(request: NextRequest) {
+  const event = (await request.json()) as StravaEvent;
+  if (process.env.STRAVA_SUBSCRIPTION_ID && String(event.subscription_id) !== process.env.STRAVA_SUBSCRIPTION_ID) {
+    return new NextResponse("ok");
+  }
+  after(() => handle(event).catch((e) => console.error("strava webhook", e)));
+  return new NextResponse("ok");
+}
+
+async function handle(event: StravaEvent) {
+  const admin = createAdminClient();
+  const { data: acc } = await admin.from("strava_accounts").select("user_id").eq("athlete_id", event.owner_id).maybeSingle();
+  if (!acc) return;
+
+  if (event.object_type === "athlete") {
+    if (event.updates?.authorized === "false") await admin.from("strava_accounts").delete().eq("user_id", acc.user_id);
+    return;
+  }
+  if (event.aspect_type === "delete") {
+    await admin.from("workouts").delete().eq("strava_id", event.object_id);
+    return;
+  }
+  const activity = await syncActivity(acc.user_id, event.object_id);
+  if (activity && event.aspect_type === "create") await announce(acc.user_id, activity);
+}
+
+/** Forteller gjengen på aktive turer at noen har trent. */
+async function announce(userId: string, a: { name: string; sport_type: string; distance: number; moving_time: number }) {
+  const admin = createAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const [{ data: profile }, { data: memberships }] = await Promise.all([
+    admin.from("profiles").select("display_name, share_strava").eq("id", userId).single(),
+    admin.from("trip_members").select("trip_id, trips(ends_on, training_starts_on)").eq("user_id", userId)
+      .returns<{ trip_id: string; trips: { ends_on: string; training_starts_on: string } }[]>(),
+  ]);
+  if (!profile?.share_strava) return; // bare varsle om økter brukeren har valgt å dele
+  const name = profile?.display_name?.split(" ")[0] ?? "Noen";
+  const what = a.distance > 0 ? `${km(a.distance)} km ${sportLabel(a.sport_type).toLowerCase()}` : sportLabel(a.sport_type).toLowerCase();
+  for (const m of memberships ?? []) {
+    if (m.trips.ends_on < today || m.trips.training_starts_on > today) continue;
+    await sendPushToTrip(m.trip_id, { title: `${name} har trent 💪`, body: `${what}: ${a.name}`, url: `/tur/${m.trip_id}/trening`, tag: `workout-${userId}` }, { exceptUserId: userId });
+  }
+}

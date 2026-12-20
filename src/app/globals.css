@@ -1,26 +1,24 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-fjord-50: #eef6fb;
+  --color-fjord-100: #d6e9f5;
+  --color-fjord-500: #1f6fa8;
+  --color-fjord-600: #185b8b;
+  --color-fjord-700: #134a71;
+  --color-fjord-900: #0b2a42;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+:root { color-scheme: light; }
+body { @apply bg-fjord-50 text-slate-900; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .card { @apply rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-fjord-600 px-4 py-2.5 font-medium text-white hover:bg-fjord-700 disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fjord-700 ring-1 ring-fjord-100 hover:bg-fjord-50; }
+  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 focus:border-fjord-500 focus:outline-none; }
+  .label { @apply mb-1 block text-sm font-medium text-slate-600; }
+  .h1 { @apply text-2xl font-bold tracking-tight text-fjord-900; }
+  .h2 { @apply text-lg font-semibold text-fjord-900; }
+  .muted { @apply text-sm text-slate-500; }
 }

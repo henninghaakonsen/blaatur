@@ -1,0 +1,111 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { refresh } from "next/cache";
+import { createAdminClient, getUser } from "@/lib/supabase/server";
+import { PushToggle } from "@/components/push-toggle";
+import { PoweredByStrava } from "@/components/strava";
+import { fmtDate } from "@/lib/util";
+
+const MESSAGES: Record<string, string> = {
+  koblet: "Strava er koblet til! Vi henter øktene dine nå, det kan ta et minutt.",
+  avbrutt: "Strava-koblingen ble avbrutt.",
+  feil: "Noe gikk galt med Strava-koblingen. Prøv igjen.",
+  "mangler-tilgang": "Du må gi tilgang til å lese aktiviteter for at øktene skal komme inn.",
+  frakoblet: "Strava er koblet fra.",
+};
+
+async function saveName(f: FormData) {
+  "use server";
+  const { supabase, user } = await getUser();
+  if (!user) return;
+  await supabase.from("profiles").update({ display_name: String(f.get("display_name") ?? "").trim() }).eq("id", user.id);
+  refresh();
+}
+
+async function setShareStrava(share: boolean) {
+  "use server";
+  const { supabase, user } = await getUser();
+  if (!user) return;
+  await supabase.from("profiles").update({ share_strava: share, share_strava_at: share ? new Date().toISOString() : null }).eq("id", user.id);
+  refresh();
+}
+
+export default function ProfilePage(props: PageProps<"/profil">) {
+  return (
+    <main className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-8">
+      <Link href="/" className="muted">← Alle turer</Link>
+      <h1 className="h1">Profil og varsler</h1>
+      <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+        <Profile searchParams={props.searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["searchParams"] }) {
+  const sp = await searchParams;
+  const { supabase, user } = await getUser();
+  if (!user) return null;
+  const [{ data: profile }, { data: strava }] = await Promise.all([
+    supabase.from("profiles").select("display_name, share_strava").eq("id", user.id).single(),
+    // Token-tabellen er stengt for klienter; vi leser bare om koblingen finnes.
+    createAdminClient().from("strava_accounts").select("athlete_id, connected_at").eq("user_id", user.id).maybeSingle(),
+  ]);
+  const msg = typeof sp.strava === "string" ? MESSAGES[sp.strava] : null;
+
+  return (
+    <>
+      {msg && <p className="rounded-xl bg-white p-3 text-sm ring-1 ring-fjord-100">{msg}</p>}
+      <section className="card">
+        <h2 className="h2 mb-3">Navn</h2>
+        <form action={saveName} className="flex gap-2">
+          <input name="display_name" defaultValue={profile?.display_name ?? ""} className="input" />
+          <button className="btn">Lagre</button>
+        </form>
+      </section>
+
+      <section className="card flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="h2">Strava</h2>
+          <PoweredByStrava />
+        </div>
+        {strava ? (
+          <>
+            <p>✅ Koblet til siden {fmtDate(strava.connected_at)}. Nye økter dukker opp automatisk.</p>
+            <p className="muted">Økter du har satt til «Bare meg» på Strava hentes ikke.</p>
+            <div className="rounded-xl bg-fjord-50 p-3">
+              {profile?.share_strava ? (
+                <form action={setShareStrava.bind(null, false)} className="flex items-center justify-between gap-3">
+                  <span className="text-sm">✅ Du deler Strava-øktene dine med de som er med på samme tur.</span>
+                  <button className="btn-ghost whitespace-nowrap">Slutt å dele</button>
+                </form>
+              ) : (
+                <form action={setShareStrava.bind(null, true)} className="flex flex-col gap-2">
+                  <span className="text-sm">Strava-øktene dine vises foreløpig bare for deg. Vil du at gjengen på turene dine skal se dem i feeden og topplisten?</span>
+                  <button className="btn">Del Strava-øktene mine med gjengen</button>
+                </form>
+              )}
+            </div>
+            <form action="/api/strava/disconnect" method="post"><button className="btn-ghost">Koble fra Strava</button></form>
+          </>
+        ) : (
+          <>
+            <p>Koble til Strava, så kommer øktene dine automatisk inn i treningsoversikten for turene du er med på.</p>
+            <a href="/api/strava/connect" aria-label="Connect with Strava" className="self-start">
+              {/* Offisiell knapp fra Strava (developers.strava.com/guidelines), 48 px høy, ikke endret. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" height={48} className="h-12 w-auto" />
+            </a>
+            <p className="muted">Du kan også registrere økter manuelt under Trening.</p>
+          </>
+        )}
+      </section>
+
+      <section className="card flex flex-col gap-3">
+        <h2 className="h2">Varsler</h2>
+        <p className="muted">Få beskjed når arrangørene slipper hint, når gjengen trener, og en ukesoppsummering.</p>
+        <PushToggle />
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,52 @@
+import { Suspense } from "react";
+import { getTripContext } from "@/lib/trip";
+import { OrganizerOnly } from "@/components/organizer-only";
+import { fmtDate } from "@/lib/util";
+import { addHint, deleteHint } from "../actions";
+
+export default function HintPage(props: PageProps<"/tur/[id]/hint">) {
+  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Hints params={props.params} /></Suspense>;
+}
+
+async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"] }) {
+  const { id } = await params;
+  const { supabase, isOrganizer } = await getTripContext(id);
+  if (!isOrganizer) return <OrganizerOnly />;
+  const { data } = await supabase.from("hints").select("id, body, publish_at, notified_at").eq("trip_id", id).order("publish_at", { ascending: false });
+  const now = new Date();
+
+  return (
+    <>
+      <section className="card">
+        <h2 className="h2 mb-1">Slipp et hint</h2>
+        <p className="muted mb-3">Alle på turen får push-varsel når hintet publiseres. La tidspunktet stå tomt for å publisere nå.</p>
+        <form action={addHint.bind(null, id)} className="grid gap-3">
+          <textarea name="body" required rows={3} className="input" placeholder="F.eks. Ta med noe du tåler å bli våt i 💦" />
+          <div><label className="label">Publiser (norsk tid)</label><input type="datetime-local" name="publish_at" className="input" /></div>
+          <button className="btn">Lagre hint</button>
+        </form>
+      </section>
+      <section className="card">
+        <h2 className="h2">Alle hint</h2>
+        <ul className="mt-2 flex flex-col divide-y divide-slate-100">
+          {(data ?? []).map((h) => {
+            const scheduled = new Date(h.publish_at) > now;
+            return (
+              <li key={h.id} className="flex gap-3 py-2.5">
+                <div className="flex-1">
+                  <p className="whitespace-pre-wrap">{h.body}</p>
+                  <p className="muted">
+                    {scheduled ? "⏰ Planlagt " : "✅ Publisert "}
+                    {fmtDate(h.publish_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+                <form action={deleteHint.bind(null, h.id)}><button className="muted hover:text-red-600" aria-label="Slett">✕</button></form>
+              </li>
+            );
+          })}
+          {!(data ?? []).length && <li className="muted py-2">Ingen hint ennå.</li>}
+        </ul>
+      </section>
+    </>
+  );
+}

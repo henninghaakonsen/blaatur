@@ -1,0 +1,28 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+
+export default function JoinPage(props: PageProps<"/bli-med/[code]">) {
+  return (
+    <main className="mx-auto max-w-xl px-4 py-10">
+      <Suspense fallback={<p className="muted">Melder deg på …</p>}>
+        <Join params={props.params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Join({ params }: { params: PageProps<"/bli-med/[code]">["params"] }) {
+  const { code } = await params;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("join_trip", { p_code: decodeURIComponent(code) });
+  if (!error && data) redirect(`/tur/${data}`);
+  return (
+    <div className="card">
+      <h1 className="h2">Fant ikke turen</h1>
+      <p className="muted mt-2">Koden er ugyldig eller byttet ut. Spør arrangøren om en ny lenke.</p>
+      <Link href="/" className="btn mt-4">Til forsiden</Link>
+    </div>
+  );
+}
