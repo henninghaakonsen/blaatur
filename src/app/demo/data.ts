@@ -13,6 +13,8 @@ export type DemoState = {
   hints: { id: string; body: string; publish_at: string }[];
   plan: DemoPlanItem[];
   clock: string | null; // simulert «nå» (tidsmaskin), null = ekte tid
+  destination: { name: string; tagline: string; revealAt: string; lat: number; lng: number };
+  guesses: { id: string; userId: string; text: string; at: string; hit?: boolean }[];
   packing: { id: string; item: string; category: string; revealed: boolean }[];
   sidequests: DemoSidequest[];
   tasks: DemoTask[];
@@ -67,6 +69,14 @@ export function initialState(): DemoState {
   return {
     role: "participant",
     clock: null,
+    destination: { name: "Lofoten", tagline: "Fjell, hav og rorbuer i fire dager", revealAt: "2027-09-15T18:00:00.000Z", lat: 68.154, lng: 14.203 },
+    guesses: [
+      { id: "g1", userId: "marte", text: "Svalbard", at: iso(-19, 9) },
+      { id: "g2", userId: "jonas", text: "Bergen", at: iso(-18, 20) },
+      { id: "g3", userId: "ida", text: "Jotunheimen", at: iso(-15, 12) },
+      { id: "g4", userId: "ida", text: "Lofoten", at: iso(-2, 21) },
+      { id: "g5", userId: "marte", text: "Senja", at: iso(-2, 22) },
+    ],
     trip: { name: "Blåtur 2027", starts_on: "2027-09-16", ends_on: "2027-09-19" },
     people: [
       { id: "kari", name: "Kari Nordmann", role: "organizer" },

@@ -8,7 +8,7 @@ import { initialState, ME, type DemoPlanItem, type DemoSidequest, type DemoState
 import { directionsUrl, embedMapUrl, KINDS, parseCoords, revealLabel, REVEAL_OPTIONS } from "@/lib/plan";
 import { osloToUtc } from "@/lib/util";
 
-const KEY = "blatur-demo-v2";
+const KEY = "blatur-demo-v3";
 type Tab = "oversikt" | "program" | "sidequests" | "pakkeliste" | "plan" | "hint" | "gjengen";
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -82,7 +82,7 @@ export function DemoApp() {
       </header>
 
       <main className="relative mx-auto -mt-6 flex max-w-2xl flex-col gap-4 px-4">
-        {tab === "oversikt" && <Overview s={s} isOrg={isOrg} me={me} openSq={(id) => { setTab("sidequests"); setOpenSq(id); }} goHint={() => go("hint")} openPlace={setPlace} />}
+        {tab === "oversikt" && <Overview s={s} update={update} setToast={setToast} isOrg={isOrg} me={me} openSq={(id) => { setTab("sidequests"); setOpenSq(id); }} goHint={() => go("hint")} openPlace={setPlace} />}
         {tab === "program" && !isOrg && <Program s={s} openPlace={setPlace} />}
         {tab === "sidequests" && !openSq && <SidequestList s={s} isOrg={isOrg} me={me} open={setOpenSq} update={update} />}
         {tab === "sidequests" && openSq && (
@@ -121,6 +121,7 @@ export function DemoApp() {
 // ---------- logikk ----------
 const CLOCKS = [
   { value: "2027-09-15T08:00:00.000Z", label: "Dagen før turen" },
+  { value: "2027-09-15T18:05:00.000Z", label: "Avsløringen 20:05" },
   { value: "2027-09-16T04:45:00.000Z", label: "Avreise 06:45" },
   { value: "2027-09-16T15:30:00.000Z", label: "Dag 1, 17:30" },
   { value: "2027-09-17T05:30:00.000Z", label: "Dag 2, 07:30" },
@@ -170,12 +171,13 @@ const monday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay(
 const nameOf = (s: DemoState, id: string) => s.people.find((p) => p.id === id)?.name ?? "?";
 
 // ---------- sider ----------
-function Overview({ s, isOrg, me, openSq, goHint, openPlace }: { s: DemoState; isOrg: boolean; me: string; openSq: (id: string) => void; goHint: () => void; openPlace: (id: string) => void }) {
+function Overview({ s, update, setToast, isOrg, me, openSq, goHint, openPlace }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void; setToast: (t: string) => void; isOrg: boolean; me: string; openSq: (id: string) => void; goHint: () => void; openPlace: (id: string) => void }) {
   const nowD = nowOf(s);
   const d = daysTo(s.trip.starts_on, nowD);
   const now = nowD.toISOString();
   const next = d <= 1 ? nextItem(s, isOrg, nowD) : undefined;
   const onTrip = d <= 0 && daysTo(s.trip.ends_on, nowD) >= 0;
+  const revealed = nowD.getTime() >= new Date(s.destination.revealAt).getTime();
   const hints = s.hints.filter((h) => h.publish_at <= now).sort((a, b) => b.publish_at.localeCompare(a.publish_at));
   const scheduled = s.hints.filter((h) => h.publish_at > now).length;
   const sqs = s.sidequests.filter((x) => isOrg || x.published);
@@ -190,17 +192,20 @@ function Overview({ s, isOrg, me, openSq, goHint, openPlace }: { s: DemoState; i
               <><p className="eyebrow text-fjord-500">Avreise om</p>
               <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight">{d}<span className="ml-2 text-2xl font-semibold text-slate-400">{d === 1 ? "dag" : "dager"}</span></p></>
             )}
-            <p className="muted mt-2">{isOrg ? `Planen har ${s.plan.length} punkter. ${scheduled} hint ligger klare.` : "Hvor dere skal? Det får du ikke vite her."}</p>
+            <p className="muted mt-2">{isOrg ? `Planen har ${s.plan.length} punkter. ${scheduled} hint ligger klare.` : revealed ? `Vi skal til ${s.destination.name}!` : "Hvor dere skal? Det får du ikke vite ennå."}</p>
           </div>
-          {!isOrg && (
-            <div className="grid w-28 place-items-center bg-gradient-to-b from-sun-300 to-sun-400 p-3 text-center">
-              <div><p className="text-3xl">🤫</p><p className="mt-1 text-xs font-semibold leading-tight text-fjord-950">Hvor? Det er hemmelig.</p></div>
-            </div>
+          {!isOrg && !revealed && (
+            <a href="#gjett" className="grid w-28 place-items-center bg-gradient-to-b from-sun-300 to-sun-400 p-3 text-center">
+              <div><p className="text-3xl">🤔</p><p className="mt-1 text-xs font-semibold leading-tight text-fjord-950">Hvor? Gjett under!</p></div>
+            </a>
           )}
         </div>
       </section>
 
+      {revealed && <RevealCard s={s} />}
       {next && <NextCard item={next} now={nowD} open={() => openPlace(next.id)} />}
+      {!revealed && !isOrg && <GuessCard s={s} me={me} update={update} setToast={setToast} now={nowD} />}
+      {isOrg && <DestinationAdmin s={s} update={update} setToast={setToast} now={nowD} />}
 
       <section className="card">
         <SectionTitle title="Hint" sub={isOrg ? undefined : "Arrangørene slipper litt etter litt"} action={isOrg && <button onClick={goHint} className="btn-ghost">Administrer</button>} />
@@ -524,6 +529,134 @@ function Packing({ s, isOrg, update }: { s: DemoState; isOrg: boolean; update: (
         </section>
       ))}
     </>
+  );
+}
+
+function Countdown({ to, now }: { to: string; now: Date }) {
+  const ms = new Date(to).getTime() - now.getTime();
+  if (ms <= 0) return null;
+  const dd = Math.floor(ms / 86_400_000), hh = Math.floor((ms % 86_400_000) / 3_600_000), mm = Math.floor((ms % 3_600_000) / 60_000);
+  return (
+    <div className="flex gap-2">
+      {[[dd, "dager"], [hh, "timer"], [mm, "min"]].map(([v, l]) => (
+        <div key={l as string} className="flex-1 rounded-2xl bg-white/15 py-2 text-center">
+          <p className="font-display text-2xl font-bold tabular-nums">{v}</p><p className="text-[11px] uppercase tracking-wide opacity-80">{l}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const norm = (t: string) => t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** Treff: arrangøren har markert det, eller teksten er lik destinasjonen. */
+const isHit = (s: DemoState, g: DemoState["guesses"][number]) => g.hit ?? norm(g.text) === norm(s.destination.name);
+
+function latestGuesses(s: DemoState) {
+  const m = new Map<string, DemoState["guesses"][number]>();
+  for (const g of [...s.guesses].sort((a, b) => a.at.localeCompare(b.at))) m.set(g.userId, g);
+  return m;
+}
+
+function GuessCard({ s, me, update, setToast, now }: { s: DemoState; me: string; update: (f: (d: DemoState) => DemoState) => void; setToast: (t: string) => void; now: Date }) {
+  const mine = s.guesses.filter((g) => g.userId === me).sort((a, b) => b.at.localeCompare(a.at));
+  const others = new Set(s.guesses.filter((g) => g.userId !== me).map((g) => g.userId)).size;
+  return (
+    <section id="gjett" className="card overflow-hidden p-0">
+      <div className="bg-gradient-to-br from-fjord-700 to-fjord-950 p-5 text-white">
+        <p className="eyebrow text-sun-300">Gjett destinasjonen</p>
+        <p className="mt-1 font-display text-2xl font-bold">Hvor tror du vi skal?</p>
+        <p className="mt-1 text-sm text-fjord-200">Destinasjonen avsløres {fmtDate(s.destination.revealAt, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+        <div className="mt-3"><Countdown to={s.destination.revealAt} now={now} /></div>
+      </div>
+      <div className="p-5">
+        <form className="flex gap-2" onSubmit={(e) => {
+          e.preventDefault(); const f = new FormData(e.currentTarget); const text = String(f.get("guess") ?? "").trim(); if (!text) return;
+          update((d) => ({ ...d, guesses: [...d.guesses, { id: uid(), userId: me, text, at: nowOf(d).toISOString() }] }));
+          setToast(`🤞 Gjetningen «${text}» er lagret. Du kan endre den etter hvert som det kommer hint.`);
+          e.currentTarget.reset();
+        }}>
+          <input name="guess" placeholder={mine[0] ? `Nå: ${mine[0].text}` : "F.eks. Lofoten"} className="input" />
+          <button className="btn shrink-0">{mine.length ? "Endre" : "Gjett"}</button>
+        </form>
+        <p className="muted mt-2 text-xs">{others} andre har gjettet. Ingen ser hva du gjetter før avsløringen.</p>
+        {mine.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-1 text-sm">
+            {mine.map((g, i) => (
+              <li key={g.id} className={`flex justify-between rounded-xl px-3 py-1.5 ${i === 0 ? "bg-fjord-50 font-semibold" : "text-slate-400 line-through"}`}>
+                <span>{g.text}</span><span className="text-xs font-normal">{fmtDate(g.at, { day: "numeric", month: "short" })}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RevealCard({ s }: { s: DemoState }) {
+  const latest = latestGuesses(s);
+  const winners = s.people.filter((p) => { const g = latest.get(p.id); return g && isHit(s, g); });
+  return (
+    <section className="card overflow-hidden p-0">
+      <div className="relative overflow-hidden bg-gradient-to-br from-sun-300 via-sun-400 to-amber-500 p-6 text-fjord-950">
+        <Mountains className="absolute inset-x-0 bottom-0 h-16 w-full text-fjord-900/30" />
+        <p className="eyebrow relative">🎉 Avsløringen</p>
+        <p className="relative mt-1 font-display text-4xl font-bold leading-tight">Vi skal til {s.destination.name}!</p>
+        <p className="relative mt-1 font-medium">{s.destination.tagline}</p>
+      </div>
+      <div className="p-5">
+        <p className="h2">{winners.length ? `🎯 ${winners.map((w) => w.name.split(" ")[0]).join(" og ")} gjettet riktig!` : "Ingen gjettet riktig 😏"}</p>
+        <ul className="mt-3 flex flex-col gap-2">
+          {s.people.filter((p) => latest.has(p.id)).map((p) => {
+            const g = latest.get(p.id)!;
+            return (
+              <li key={p.id} className="flex items-center gap-3">
+                <Avatar name={p.name} size={30} />
+                <span className="flex-1 text-sm"><b>{p.name.split(" ")[0]}</b> gjettet <i>{g.text}</i></span>
+                {isHit(s, g) && <span className="chip bg-emerald-50 text-emerald-700">Treff</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function DestinationAdmin({ s, update, setToast, now }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void; setToast: (t: string) => void; now: Date }) {
+  const latest = latestGuesses(s);
+  const revealed = now.getTime() >= new Date(s.destination.revealAt).getTime();
+  return (
+    <section className="card">
+      <SectionTitle title={`Destinasjon: ${s.destination.name}`} sub={revealed ? "Avslørt for alle" : `Avsløres ${fmtDate(s.destination.revealAt, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`} />
+      {!revealed && (
+        <div className="mb-4 grid gap-2">
+          <label className="label">Avsløres</label>
+          <input type="datetime-local" className="input min-w-0" defaultValue="2027-09-15T20:00"
+            onChange={(e) => e.target.value && update((d) => ({ ...d, destination: { ...d.destination, revealAt: osloToUtc(e.target.value).toISOString() } }))} />
+          <button className="btn" onClick={() => {
+            update((d) => ({ ...d, destination: { ...d.destination, revealAt: nowOf(d).toISOString() } }));
+            setToast("🎉 Destinasjonen er avslørt! I den ekte appen får alle et push-varsel nå.");
+          }}>Avslør nå</button>
+        </div>
+      )}
+      <p className="label">Gjetninger ({latest.size} av {s.people.filter((p) => p.role === "participant").length})</p>
+      <ul className="flex flex-col divide-y divide-fjord-50">
+        {s.people.filter((p) => p.role === "participant").map((p) => {
+          const g = latest.get(p.id);
+          return (
+            <li key={p.id} className="flex items-center gap-3 py-2">
+              <Avatar name={p.name} size={30} />
+              <span className="flex-1 text-sm"><b>{p.name.split(" ")[0]}</b>{g ? <> · {g.text}</> : <span className="text-slate-400"> · har ikke gjettet</span>}</span>
+              {g && (
+                <button onClick={() => update((d) => ({ ...d, guesses: d.guesses.map((x) => x.id === g.id ? { ...x, hit: !isHit(d, x) } : x) }))}
+                  className={`chip ${isHit(s, g) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{isHit(s, g) ? "🎯 Treff" : "Marker treff"}</button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
