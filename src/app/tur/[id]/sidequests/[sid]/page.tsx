@@ -51,13 +51,13 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
           <div className="flex-1">
             <h2 className="font-display text-2xl font-bold">{sq.title}</h2>
             {sq.description && <p className="muted">{sq.description}</p>}
-            <p className="mt-1 text-xs text-slate-400">{fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
+            <p className="mt-1 text-xs text-slate-600">{fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
           </div>
         </div>
         {isOrganizer && (
           <div className="mt-3 flex flex-wrap gap-2">
             <form action={setSidequestPublished.bind(null, sid, !sq.published)}>
-              <button className={`chip ${sq.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{sq.published ? "👁️ Synlig for deltakerne" : "🔒 Skjult for deltakerne"}</button>
+              <button className={`chip ${sq.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{sq.published ? "👁️ Synlig for deltakerne" : "🔒 Skjult for deltakerne"}</button>
             </form>
             <form action={deleteSidequest.bind(null, id, sid)}><button className="chip bg-red-50 text-red-600">Slett sidequest</button></form>
           </div>
@@ -80,11 +80,11 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 )}
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${mine ? "text-emerald-900" : ""}`}>{t.title}</p>
-                  <p className="text-xs text-slate-500">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : t.description ?? "Kryss av selv når du har gjort det"}</p>
+                  <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : t.description ?? "Kryss av selv når du har gjort det"}</p>
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
-                      <span className="text-xs text-slate-500">{others.length === 1 ? `${others[0].profiles.display_name.split(" ")[0]} har klart den` : `${others.length} andre har klart den`}</span>
+                      <span className="text-xs text-slate-600">{others.length === 1 ? `${others[0].profiles.display_name.split(" ")[0]} har klart den` : `${others.length} andre har klart den`}</span>
                     </div>
                   )}
                 </div>
@@ -107,7 +107,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <label className="flex items-center gap-2"><input type="radio" name="rule" value="manual" defaultChecked /> Kryss av selv</label>
                 <label className="flex items-center gap-2"><input type="radio" name="rule" value="workout" /> ⚡ Fra trening</label>
               </fieldset>
-              <p className="text-xs text-slate-500">Feltene under brukes bare for «Fra trening». Tomme felt betyr ingen krav.</p>
+              <p className="text-xs text-slate-600">Feltene under brukes bare for «Fra trening». Tomme felt betyr ingen krav.</p>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="label">Aktivitet</label><select name="sport" className="input bg-white"><option value="">Alle</option>{Object.entries(SPORT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
                 <div><label className="label">Periode</label><select name="window" className="input bg-white"><option value="total">Hele perioden</option><option value="week">Innenfor én uke</option></select></div>
@@ -127,10 +127,10 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         <ol className="flex flex-col gap-1">
           {(points ?? []).map((r, i) => (
             <li key={r.user_id} className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${r.user_id === user.id ? "bg-fjord-50" : ""}`}>
-              <span className="w-6 text-center text-sm font-bold text-slate-400">{i < 3 && r.points > 0 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
+              <span className="w-6 text-center text-sm font-bold text-slate-600">{i < 3 && r.points > 0 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
               <Avatar name={r.display_name} url={r.avatar_url} size={34} />
               <span className={`flex-1 ${r.user_id === user.id ? "font-bold" : "font-medium"}`}>{r.display_name}</span>
-              <span className="text-xs text-slate-400">{r.tasks_done} oppg.</span>
+              <span className="text-xs text-slate-600">{r.tasks_done} oppg.</span>
               <span className="w-14 text-right font-display font-bold">{r.points} p</span>
             </li>
           ))}
@@ -164,7 +164,7 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
       {!strava && (
         <Link href="/profil" className="card card-link flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#FC5200]/10 text-xl">🔗</span>
-          <span className="flex-1 text-sm"><b>Koble til Strava</b><br /><span className="text-slate-500">så kommer øktene dine inn automatisk</span></span>
+          <span className="flex-1 text-sm"><b>Koble til Strava</b><br /><span className="text-slate-600">så kommer øktene dine inn automatisk</span></span>
           <span className="text-xl text-slate-300" aria-hidden>›</span>
         </Link>
       )}
@@ -173,8 +173,8 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
         <section className="card">
           <div className="flex items-end justify-between">
             <div>
-              <p className="eyebrow text-fjord-500">Ukesmålet ditt</p>
-              <p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-400">/ {goal} km</span></p>
+              <p className="eyebrow text-fjord-700">Ukesmålet ditt</p>
+              <p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-600">/ {goal} km</span></p>
             </div>
             <span className="text-3xl">{myWeekKm >= goal ? "🏆" : "🎯"}</span>
           </div>
@@ -191,8 +191,8 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
             <p className="muted">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(trip.training_starts_on, { day: "numeric", month: "short" })}`}</p>
           </div>
           <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
-            <Link href="?periode=totalt" className={`rounded-full px-3 py-1.5 transition ${period === "totalt" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-500"}`}>Totalt</Link>
-            <Link href="?periode=uke" className={`rounded-full px-3 py-1.5 transition ${period === "uke" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-500"}`}>Uka</Link>
+            <Link href="?periode=totalt" className={`rounded-full px-3 py-1.5 transition ${period === "totalt" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>Totalt</Link>
+            <Link href="?periode=uke" className={`rounded-full px-3 py-1.5 transition ${period === "uke" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>Uka</Link>
           </div>
         </div>
         <ol className="flex flex-col gap-1">
@@ -201,17 +201,17 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
             const me = r.user_id === user.id;
             return (
               <li key={r.user_id} className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${me ? "bg-fjord-50" : ""}`}>
-                <span className="w-6 text-center text-sm font-bold text-slate-400">{medal ?? i + 1}</span>
+                <span className="w-6 text-center text-sm font-bold text-slate-600">{medal ?? i + 1}</span>
                 <Avatar name={r.display_name} url={r.avatar_url} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className={`truncate ${me ? "font-bold" : "font-medium"}`}>{r.display_name}</span>
-                    <span className="font-display font-bold tabular-nums">{km(r.distance_m)} <span className="text-xs font-medium text-slate-400">km</span></span>
+                    <span className="font-display font-bold tabular-nums">{km(r.distance_m)} <span className="text-xs font-medium text-slate-600">km</span></span>
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fjord-100/70">
                     <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(Number(r.distance_m) / max) * 100}%` }} />
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{r.workouts} økter · {duration(r.moving_time_s)}</p>
+                  <p className="mt-1 text-xs text-slate-600">{r.workouts} økter · {duration(r.moving_time_s)}</p>
                 </div>
               </li>
             );
@@ -253,11 +253,11 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
                 <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-white text-xs shadow-sm">{SPORT_EMOJI[w.sport_type] ?? "💪"}</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm"><b>{w.profiles.display_name.split(" ")[0]}</b> <span className="text-slate-500">· {w.name || sportLabel(w.sport_type)}</span></p>
+                <p className="truncate text-sm"><b>{w.profiles.display_name.split(" ")[0]}</b> <span className="text-slate-600">· {w.name || sportLabel(w.sport_type)}</span></p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {Number(w.distance_m) > 0 && <span className="chip bg-fjord-50 text-fjord-700">{km(w.distance_m)} km</span>}
                   {w.moving_time_s > 0 && <span className="chip bg-fjord-50 text-fjord-700">{duration(w.moving_time_s)}</span>}
-                  <span className="text-xs text-slate-400">{fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })}</span>
+                  <span className="text-xs text-slate-600">{fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })}</span>
                 </div>
                 {w.strava_id && <div className="mt-1"><ViewOnStrava id={w.strava_id} /></div>}
               </div>

@@ -41,9 +41,9 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
           <div className="flex-1 p-5">
             {d > 0 ? (
               <>
-                <p className="eyebrow text-fjord-500">Avreise om</p>
+                <p className="eyebrow text-fjord-700">Avreise om</p>
                 <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight text-ink">
-                  {d}<span className="ml-2 text-2xl font-semibold text-slate-400">dager</span>
+                  {d}<span className="ml-2 text-2xl font-semibold text-slate-600">dager</span>
                 </p>
                 <p className="muted mt-2">
                   {isOrganizer ? `Planen har ${planCount?.length ?? 0} punkter, og ${scheduled?.length ?? 0} hint ligger klare.` : `Det er ${weeks} uker og ${d % 7} dager.`}
@@ -87,7 +87,7 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
       {(sqs ?? []).length > 0 && (
         <div>
           <div className="mb-2 flex items-center justify-between px-1">
-            <p className="eyebrow text-fjord-500">Sidequests</p>
+            <p className="eyebrow text-fjord-700">Sidequests</p>
             <Link href={`/tur/${id}/sidequests`} className="text-sm font-semibold text-fjord-600">Se alle</Link>
           </div>
           <div className="flex flex-col gap-3">
@@ -100,7 +100,7 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
                 <Link key={sq.id} href={`/tur/${id}/sidequests/${sq.id}`} className="card card-link flex items-center gap-4">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-fjord-50 text-2xl">{sq.emoji}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-lg font-bold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-500">Skjult</span>}</p>
+                    <p className="font-display text-lg font-bold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</p>
                     <p className="muted">{done.length} av {ts.length} oppgaver · {pts} av {max} poeng</p>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fjord-50">
                       <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${max ? (pts / max) * 100 : 0}%` }} />

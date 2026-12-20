@@ -37,7 +37,7 @@ export default function ProfilePage(props: PageProps<"/profil">) {
       <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 to-fjord-800 pb-14 pt-[max(env(safe-area-inset-top),1.25rem)] text-white">
         <Mountains className="absolute inset-x-0 bottom-0 h-16 w-full text-fjord-950" />
         <div className="relative mx-auto max-w-xl px-4">
-          <Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-fjord-200 hover:text-white"><span aria-hidden>‹</span> Alle turer</Link>
+          <Link href="/" className="-ml-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-fjord-200 hover:text-white"><span aria-hidden>‹</span> Alle turer</Link>
           <h1 className="mt-5 font-display text-3xl font-bold tracking-tight">Profil og varsler</h1>
         </div>
       </header>

@@ -31,7 +31,7 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
             <li key={m.user_id} className="flex items-center gap-3 py-2.5">
               <Avatar name={m.profiles.display_name} url={m.profiles.avatar_url} size={40} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{m.profiles.display_name}{m.user_id === user.id && <span className="font-normal text-slate-400"> (deg)</span>}</p>
+                <p className="truncate font-semibold">{m.profiles.display_name}{m.user_id === user.id && <span className="font-normal text-slate-600"> (deg)</span>}</p>
                 <p className={`chip mt-0.5 ${m.role === "organizer" ? "bg-sun-300/50 text-fjord-950" : "bg-fjord-50 text-fjord-700"}`}>{m.role === "organizer" ? "Arrangør" : "Deltaker"}</p>
               </div>
               {isOrganizer && m.user_id !== user.id && (

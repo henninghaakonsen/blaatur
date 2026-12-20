@@ -82,7 +82,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
                 <p className="muted">{fmtDate(t.starts_on, { day: "numeric", month: "short" })} – {fmtDate(t.ends_on, { day: "numeric", month: "short", year: "numeric" })}</p>
                 <span className={`chip mt-1 ${role === "organizer" ? "bg-sun-300/50 text-fjord-950" : "bg-fjord-50 text-fjord-700"}`}>{role === "organizer" ? "Arrangør" : "Deltaker"}</span>
               </div>
-              {d >= 0 && <p className="text-right"><span className="block font-display text-3xl font-bold text-fjord-600">{d}</span><span className="text-xs font-semibold text-slate-400">dager</span></p>}
+              {d >= 0 && <p className="text-right"><span className="block font-display text-3xl font-bold text-fjord-600">{d}</span><span className="text-xs font-semibold text-slate-600">dager</span></p>}
             </Link>
           );
         })}
@@ -113,7 +113,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       </details>
 
       <form action="/auth/logout" method="post" className="text-center">
-        <button className="text-sm font-medium text-slate-400 hover:text-fjord-700">Logg ut ({user.email})</button>
+        <button className="text-sm font-medium text-slate-600 hover:text-fjord-700">Logg ut ({user.email})</button>
       </form>
     </>
   );

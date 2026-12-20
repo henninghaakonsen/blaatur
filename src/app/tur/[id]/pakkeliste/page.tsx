@@ -37,7 +37,7 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
                 {isOrganizer && (
                   <>
                     <form action={togglePackingReveal.bind(null, it.id, !it.revealed)}>
-                      <button className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                      <button className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                         {it.revealed ? "👁️ Synlig" : "🔒 Skjult"}
                       </button>
                     </form>

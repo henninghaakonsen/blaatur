@@ -42,7 +42,7 @@ export function InstallGuide() {
         <p className="muted">Blåtur er en nettapp. Den installeres fra nettleseren, ikke fra App Store eller Google Play. Det tar ti sekunder.</p>
         <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
           {(["ios", "android"] as const).map((p) => (
-            <button key={p} onClick={() => setTab(p)} className={`flex-1 rounded-full py-1.5 ${tab === p ? "bg-white text-fjord-700 shadow-sm" : "text-slate-500"}`}>{p === "ios" ? "📱 iPhone" : "🤖 Android"}</button>
+            <button key={p} onClick={() => setTab(p)} className={`seg ${tab === p ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>{p === "ios" ? "📱 iPhone" : "🤖 Android"}</button>
           ))}
         </div>
         {tab === "ios" ? (

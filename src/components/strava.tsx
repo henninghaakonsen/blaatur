@@ -9,7 +9,7 @@ export function PoweredByStrava({ className = "h-4 w-auto" }: { className?: stri
 export function ViewOnStrava({ id }: { id: number | string }) {
   return (
     <a href={`https://www.strava.com/activities/${id}`} target="_blank" rel="noopener noreferrer"
-      className="text-xs font-bold text-[#FC5200] underline">
+      className="text-xs font-bold text-[#c23d00] underline">
       View on Strava
     </a>
   );

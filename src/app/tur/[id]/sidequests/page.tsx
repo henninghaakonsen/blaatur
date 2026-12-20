@@ -37,7 +37,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="chip bg-fjord-50 text-fjord-700">✓ {d.length}/{ts.length} oppgaver · {d.reduce((a, t) => a + t.points, 0)} poeng</span>
               {sq.show_distance_board && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">Trening</span>}
-              {!sq.published && <span className="chip bg-slate-100 text-slate-500">Skjult for deltakere</span>}
+              {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>
           </Link>
         );

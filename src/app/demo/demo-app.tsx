@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Empty, Mountains, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { PoweredByStrava } from "@/components/strava";
 import { criteriaMet, describeCriteria, type WorkoutCriteria } from "@/lib/task-rules";
@@ -32,7 +32,7 @@ export function DemoApp() {
   useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t); }, [toast]);
 
-  if (!s) return <div className="grid min-h-screen place-items-center text-slate-400">Laster demo …</div>;
+  if (!s) return <div className="grid min-h-screen place-items-center text-slate-600">Laster demo …</div>;
 
   const role = s.role;
   const me = ME[role];
@@ -60,18 +60,18 @@ export function DemoApp() {
 
   return (
     <div className="min-h-full pb-28">
-      <div className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-sun-400 px-4 py-2 text-xs font-semibold text-fjord-950">
+      <aside aria-label="Demo-verktøy" className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-sun-400 px-3 py-1.5 text-sm font-semibold text-fjord-950">
         <span>🧪 Demo</span>
-        <label className="flex items-center gap-1.5">
-          <span>⏱️</span>
+        <label className="flex min-w-0 items-center gap-1.5">
+          <span aria-hidden>⏱️</span><span className="sr-only">Tidsmaskin: se appen som om det var</span>
           <select value={s.clock ?? ""} onChange={(e) => update((d) => ({ ...d, clock: e.target.value || null }))}
-            className="rounded-full bg-white/60 px-2 py-1 font-semibold">
+            className="min-h-11 min-w-0 rounded-full bg-white/70 px-3 font-semibold">
             <option value="">I dag</option>
             {CLOCKS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
         </label>
-        <button onClick={() => { localStorage.removeItem(KEY); setS(initialState()); go("oversikt"); }} className="rounded-full bg-white/60 px-2.5 py-1">Nullstill</button>
-      </div>
+        <button onClick={() => { localStorage.removeItem(KEY); setS(initialState()); go("oversikt"); }} className="min-h-11 rounded-full bg-white/70 px-3">Nullstill</button>
+      </aside>
 
       <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 via-fjord-900 to-fjord-700 pb-12 pt-5 text-white">
         <Mountains className="absolute inset-x-0 bottom-0 h-20 w-full text-fjord-950" />
@@ -79,19 +79,19 @@ export function DemoApp() {
         <div className="relative mx-auto max-w-2xl px-4">
           <div className="flex items-center justify-between">
             <button onClick={() => { setBell(true); update((d) => ({ ...d, seen: { ...d.seen, [me]: feedOf(d, me).map((n) => n.id) } })); }}
-              className="relative grid h-10 w-10 place-items-center rounded-full bg-white/10 text-lg backdrop-blur" aria-label="Varsler">
-              🔔{unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun-400 px-1 text-[11px] font-bold text-fjord-950">{unread}</span>}
+              className="relative grid h-11 w-11 place-items-center rounded-full bg-white/10 text-lg backdrop-blur" aria-label={unread ? `Varsler, ${unread} nye` : "Varsler"}>
+              🔔{unread > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun-400 px-1 text-[11px] font-bold text-fjord-950">{unread}</span>}
             </button>
-            <div className="flex rounded-full bg-white/10 p-1 text-sm font-semibold backdrop-blur">
+            <div role="group" aria-label="Se appen som" className="flex rounded-full bg-white/10 p-1 text-sm font-semibold backdrop-blur">
               {(["participant", "organizer"] as Role[]).map((r) => (
-                <button key={r} onClick={() => switchRole(r)}
-                  className={`rounded-full px-3 py-1.5 transition ${role === r ? (r === "organizer" ? "bg-sun-400 text-fjord-950" : "bg-white text-fjord-900") : "text-fjord-100"}`}>
+                <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r}
+                  className={`min-h-11 rounded-full px-3.5 transition ${role === r ? (r === "organizer" ? "bg-sun-400 text-fjord-950" : "bg-white text-fjord-900") : "text-fjord-100"}`}>
                   {r === "organizer" ? "🔑 Arrangør" : "Deltaker"}
                 </button>
               ))}
             </div>
           </div>
-          <h1 className="mt-5 font-display text-4xl font-bold tracking-tight">{s.trip.name}{isOrg && <button onClick={() => setTripEdit(true)} className="ml-2 align-middle text-base opacity-70" aria-label="Rediger tur">✏️</button>}</h1>
+          <h1 className="mt-5 font-display text-4xl font-bold tracking-tight">{s.trip.name}{isOrg && <button onClick={() => setTripEdit(true)} className="ml-1 inline-grid h-11 w-11 place-items-center rounded-full align-middle text-base" aria-label="Rediger turen og destinasjonen">✏️</button>}</h1>
           <p className="mt-1 text-fjord-200">{fmtDate(s.trip.starts_on, { day: "numeric", month: "long" })} – {fmtDate(s.trip.ends_on)}</p>
         </div>
       </header>
@@ -125,15 +125,15 @@ export function DemoApp() {
       {tripEdit && isOrg && <Sheet title="Turen" close={() => setTripEdit(false)}><TripForm s={s} update={update} done={() => { setTripEdit(false); setToast("✓ Turen er oppdatert"); }} /></Sheet>}
 
       {toast && (
-        <div className="fixed inset-x-4 top-12 z-50 mx-auto max-w-md rounded-2xl bg-fjord-950 px-4 py-3 text-sm font-medium text-white shadow-xl">{toast}</div>
+        <div role="status" aria-live="polite" className="fixed inset-x-4 top-14 z-50 mx-auto max-w-md rounded-2xl bg-fjord-950 px-4 py-3 text-sm font-medium text-white shadow-xl">{toast}</div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-fjord-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
+      <nav aria-label="Hovedmeny" className="fixed inset-x-0 bottom-0 z-20 border-t border-fjord-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
         <ul className="mx-auto flex max-w-2xl">
           {tabs.map((t) => (
             <li key={t.id} className="flex-1">
-              <button onClick={() => go(t.id)} className={`flex w-full flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-[11px] font-semibold ${tab === t.id ? "text-fjord-600" : "text-slate-400"}`}>
-                <span className={`grid h-7 w-12 place-items-center rounded-full text-base ${tab === t.id ? "bg-fjord-100" : "grayscale"}`}>{t.icon}</span>
+              <button onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex min-h-14 w-full flex-col items-center gap-0.5 px-0.5 pb-2 pt-2 text-[11px] font-semibold leading-tight ${tab === t.id ? "text-fjord-700" : "text-slate-600"}`}>
+                <span aria-hidden className={`grid h-7 w-11 place-items-center rounded-full text-base ${tab === t.id ? "bg-fjord-100" : "grayscale"}`}>{t.icon}</span>
                 {t.label}
               </button>
             </li>
@@ -284,10 +284,10 @@ function Overview({ s, update, setToast, isOrg, me, openSq, goHint, openPlace }:
         <div className="flex items-stretch">
           <div className="flex-1 p-5">
             {onTrip ? (
-              <><p className="eyebrow text-fjord-500">Dag {1 - d} av turen</p><p className="mt-1 font-display text-4xl font-bold">Turen er i gang! 🎉</p></>
+              <><p className="eyebrow text-fjord-700">Dag {1 - d} av turen</p><p className="mt-1 font-display text-4xl font-bold">Turen er i gang! 🎉</p></>
             ) : (
-              <><p className="eyebrow text-fjord-500">Avreise om</p>
-              <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight">{d}<span className="ml-2 text-2xl font-semibold text-slate-400">{d === 1 ? "dag" : "dager"}</span></p></>
+              <><p className="eyebrow text-fjord-700">Avreise om</p>
+              <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight">{d}<span className="ml-2 text-2xl font-semibold text-slate-600">{d === 1 ? "dag" : "dager"}</span></p></>
             )}
             <p className="muted mt-2">{isOrg ? `Planen har ${s.plan.length} punkter. ${scheduled} hint ligger klare.` : revealed ? `Vi skal til ${s.destination.name}!` : "Hvor dere skal? Det får du ikke vite ennå."}</p>
           </div>
@@ -319,7 +319,7 @@ function Overview({ s, update, setToast, isOrg, me, openSq, goHint, openPlace }:
       </section>
 
       <div>
-        <p className="eyebrow mb-2 px-1 text-fjord-500">Sidequests</p>
+        <p className="eyebrow mb-2 px-1 text-fjord-700">Sidequests</p>
         <div className="flex flex-col gap-3">
           {sqs.map((sq) => {
             const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
@@ -330,7 +330,7 @@ function Overview({ s, update, setToast, isOrg, me, openSq, goHint, openPlace }:
               <button key={sq.id} onClick={() => openSq(sq.id)} className="card card-link flex items-center gap-4 text-left">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-fjord-50 text-2xl">{sq.emoji}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-lg font-bold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-500">Skjult</span>}</p>
+                  <p className="font-display text-lg font-bold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</p>
                   <p className="muted">{done.length} av {tasks.length} oppgaver · {pts} av {max} poeng</p>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fjord-50"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${max ? (pts / max) * 100 : 0}%` }} /></div>
                 </div>
@@ -366,7 +366,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
               <span className="chip bg-fjord-50 text-fjord-700">✓ {done}/{tasks.length} oppgaver</span>
               {leader && leader.points > 0 && <span className="chip bg-sun-300/50 text-fjord-950">👑 {leader.p.name.split(" ")[0]} leder</span>}
               {sq.showDistance && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">Strava</span>}
-              {!sq.published && <span className="chip bg-slate-100 text-slate-500">Skjult for deltakere</span>}
+              {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>
           </button>
         );
@@ -421,7 +421,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
 
   return (
     <>
-      <button onClick={back} className="self-start rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</button>
+      <button onClick={back} className="min-h-11 self-start rounded-full bg-white/80 px-4 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</button>
       <section className="card">
         <div className="flex items-center gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
@@ -432,7 +432,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
         </div>
         {isOrg && (
           <div className="mt-3 flex items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="checkbox" checked={sq.published} onChange={(e) => { const on = e.target.checked; update((d) => { const n = { ...d, sidequests: d.sidequests.map((x) => x.id === sq.id ? { ...x, published: on } : x) }; return on ? notify(n, sq.emoji, `Ny sidequest: ${sq.title}`) : n; }); }} />
               Synlig for deltakerne
             </label>
@@ -474,18 +474,18 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
               <li key={t.id} className={`flex items-start gap-3 rounded-2xl p-3 ${done ? "bg-emerald-50" : "bg-fjord-50"}`}>
                 {t.rule === "manual" ? (
                   <button aria-label={done ? "Angre" : "Kryss av"} onClick={toggleManual}
-                    className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm font-bold ${done ? "bg-emerald-500 text-white" : "bg-white ring-2 ring-fjord-200"}`}>{done ? "✓" : ""}</button>
+                    className={`hit mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${done ? "bg-emerald-500 text-white" : "bg-white ring-2 ring-fjord-200"}`}>{done ? "✓" : ""}</button>
                 ) : (
                   <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm ${done ? "bg-emerald-500 text-white" : "bg-white ring-2 ring-dashed ring-[#FC5200]/40"}`}>{done ? "✓" : t.rule === "recurring" ? "🔁" : "⚡"}</span>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${done ? "text-emerald-900" : ""}`}>{t.title}</p>
-                  <p className="text-xs text-slate-500">{describeTask(t)}</p>
+                  <p className="text-xs text-slate-600">{describeTask(t)}</p>
                   {rec && (
                     <div className="mt-2">
                       <div className="flex items-center justify-between text-xs font-semibold text-fjord-700">
                         <span>{thisPer(t.recurring!.per).replace("d", "D")}: {Math.min(rec.current, rec.times)} av {rec.times}</span>
-                        <span className="text-slate-500">Klart {rec.fulfilled} av {rec.periods} {perPlural(t.recurring!.per, rec.periods)}</span>
+                        <span className="text-slate-600">Klart {rec.fulfilled} av {rec.periods} {perPlural(t.recurring!.per, rec.periods)}</span>
                       </div>
                       <div className="mt-1 flex gap-1">{Array.from({ length: rec.times }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < rec.current ? "bg-emerald-500" : "bg-white"}`} />)}</div>
                       {t.recurring!.source === "manual" && <button onClick={logOnce} className="btn-ghost mt-2 bg-white py-1.5">+ Gjort en gang til</button>}
@@ -498,7 +498,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((p) => <Avatar key={p.id} name={p.name} size={22} />)}</div>
-                      <span className="text-xs text-slate-500">{others.length === 1 ? `${others[0].name.split(" ")[0]} har klart den` : `${others.length} andre har klart den`}</span>
+                      <span className="text-xs text-slate-600">{others.length === 1 ? `${others[0].name.split(" ")[0]} har klart den` : `${others.length} andre har klart den`}</span>
                     </div>
                   )}
                   {isOrg && (
@@ -547,10 +547,10 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
         <ol className="flex flex-col gap-1">
           {board.map((r, i) => (
             <li key={r.p.id} className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${r.p.id === me ? "bg-fjord-50" : ""}`}>
-              <span className="w-6 text-center text-sm font-bold text-slate-400">{i < 3 && r.points > 0 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
+              <span className="w-6 text-center text-sm font-bold text-slate-600">{i < 3 && r.points > 0 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
               <Avatar name={r.p.name} size={34} />
               <span className={`flex-1 ${r.p.id === me ? "font-bold" : "font-medium"}`}>{r.p.name}</span>
-              <span className="text-xs text-slate-400">{r.done} oppg.</span>
+              <span className="text-xs text-slate-600">{r.done} oppg.</span>
               <span className="w-14 text-right font-display font-bold">{r.points} p</span>
             </li>
           ))}
@@ -562,7 +562,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
           {sq.weeklyGoalKm && (
             <section className="card">
               <div className="flex items-end justify-between">
-                <div><p className="eyebrow text-fjord-500">Ukesmålet ditt</p><p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-400">/ {sq.weeklyGoalKm} km</span></p></div>
+                <div><p className="eyebrow text-fjord-700">Ukesmålet ditt</p><p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-600">/ {sq.weeklyGoalKm} km</span></p></div>
                 <span className="text-3xl">{myWeekKm >= sq.weeklyGoalKm ? "🏆" : "🎯"}</span>
               </div>
               <div className="mt-3 h-3 overflow-hidden rounded-full bg-fjord-50"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${Math.min(100, (myWeekKm / sq.weeklyGoalKm) * 100)}%` }} /></div>
@@ -572,7 +572,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
             <div className="mb-3 flex items-center justify-between">
               <h2 className="h2">Kilometer</h2>
               <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
-                {(["total", "week"] as const).map((p) => <button key={p} onClick={() => setKmPeriod(p)} className={`rounded-full px-3 py-1.5 ${kmPeriod === p ? "bg-white text-fjord-700 shadow-sm" : "text-slate-500"}`}>{p === "total" ? "Totalt" : "Uka"}</button>)}
+                {(["total", "week"] as const).map((p) => <button key={p} onClick={() => setKmPeriod(p)} className={`min-h-11 rounded-full px-4 ${kmPeriod === p ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>{p === "total" ? "Totalt" : "Uka"}</button>)}
               </div>
             </div>
             <ol className="flex flex-col gap-2">
@@ -582,7 +582,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
                   <div className="flex-1">
                     <div className="flex justify-between text-sm"><span className="font-medium">{r.p.name}</span><span className="font-display font-bold">{km(r.m)} km</span></div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fjord-100/70"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(r.m / kmMax) * 100}%` }} /></div>
-                    <p className="mt-0.5 text-xs text-slate-400">{r.n} økter · {duration(r.sec)}</p>
+                    <p className="mt-0.5 text-xs text-slate-600">{r.n} økter · {duration(r.sec)}</p>
                   </div>
                 </li>
               ))}
@@ -595,13 +595,13 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
                 <li key={w.id} className="flex items-start gap-3 border-t border-fjord-50 py-3 first:border-0">
                   <div className="relative"><Avatar name={nameOf(s, w.userId)} size={38} /><span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-white text-xs shadow-sm">{SPORT_EMOJI[w.sport_type] ?? "💪"}</span></div>
                   <div className="flex-1">
-                    <p className="text-sm"><b>{nameOf(s, w.userId).split(" ")[0]}</b> <span className="text-slate-500">· {w.name || sportLabel(w.sport_type)}</span></p>
+                    <p className="text-sm"><b>{nameOf(s, w.userId).split(" ")[0]}</b> <span className="text-slate-600">· {w.name || sportLabel(w.sport_type)}</span></p>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       {w.distance_m > 0 && <span className="chip bg-fjord-50 text-fjord-700">{km(w.distance_m)} km</span>}
                       <span className="chip bg-fjord-50 text-fjord-700">{duration(w.moving_time_s)}</span>
-                      <span className="text-xs text-slate-400">{fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span className="text-xs text-slate-600">{fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })}</span>
                     </div>
-                    {w.source === "strava" && <span className="text-xs font-bold text-[#FC5200] underline">View on Strava</span>}
+                    {w.source === "strava" && <span className="text-xs font-bold text-[#c23d00] underline">View on Strava</span>}
                   </div>
                 </li>
               ))}
@@ -650,42 +650,42 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
       });
     }}>
       <div className="grid grid-cols-[1fr_5rem] gap-3">
-        <div><label className="label">Oppgave</label><input name="title" required defaultValue={initial?.title} className="input bg-white" placeholder="F.eks. Løp en halvmaraton" /></div>
-        <div><label className="label">Poeng</label><input name="points" type="number" min="0" defaultValue={initial?.points ?? 1} className="input bg-white" /></div>
+        <label className="block"><span className="label">Oppgave</span><input name="title" required defaultValue={initial?.title} className="input bg-white" placeholder="F.eks. Løp en halvmaraton" /></label>
+        <label className="block"><span className="label">Poeng</span><input name="points" type="number" min="0" defaultValue={initial?.points ?? 1} className="input bg-white" /></label>
       </div>
       <div className="flex rounded-full bg-white p-1 text-sm font-semibold">
         {([["manual", "Kryss av"], ["workout", "⚡ Trening"], ["recurring", "🔁 Gjentakende"]] as const).map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setRule(k)} className={`flex-1 rounded-full py-1.5 ${rule === k ? "bg-fjord-600 text-white" : "text-slate-500"}`}>{l}</button>
+          <button key={k} type="button" onClick={() => setRule(k)} className={`seg ${rule === k ? "bg-fjord-600 text-white" : "text-slate-600"}`}>{l}</button>
         ))}
       </div>
       {rule === "recurring" && (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Antall ganger</label><input name="times" type="number" min="1" required defaultValue={initial?.recurring?.times ?? 3} className="input bg-white" /></div>
-            <div><label className="label">Per</label><select name="per" defaultValue={initial?.recurring?.per ?? "week"} className="input bg-white"><option value="week">Uke</option><option value="month">Måned</option></select></div>
+            <label className="block"><span className="label">Antall ganger</span><input name="times" type="number" min="1" required defaultValue={initial?.recurring?.times ?? 3} className="input bg-white" /></label>
+            <label className="block"><span className="label">Per</span><select name="per" defaultValue={initial?.recurring?.per ?? "week"} className="input bg-white"><option value="week">Uke</option><option value="month">Måned</option></select></label>
           </div>
           <div className="flex rounded-full bg-white p-1 text-sm font-semibold">
-            <button type="button" onClick={() => setSource("workout")} className={`flex-1 rounded-full py-1.5 ${source === "workout" ? "bg-fjord-600 text-white" : "text-slate-500"}`}>Økter fra Strava teller</button>
-            <button type="button" onClick={() => setSource("manual")} className={`flex-1 rounded-full py-1.5 ${source === "manual" ? "bg-fjord-600 text-white" : "text-slate-500"}`}>Kryss av hver gang</button>
+            <button type="button" onClick={() => setSource("workout")} className={`seg ${source === "workout" ? "bg-fjord-600 text-white" : "text-slate-600"}`}>Økter fra Strava teller</button>
+            <button type="button" onClick={() => setSource("manual")} className={`seg ${source === "manual" ? "bg-fjord-600 text-white" : "text-slate-600"}`}>Kryss av hver gang</button>
           </div>
-          <p className="text-xs text-slate-500">Poengene gis for hver {"uke/måned"} deltakeren klarer målet, så lenge sidequesten varer.</p>
+          <p className="text-xs text-slate-600">Poengene gis for hver {"uke/måned"} deltakeren klarer målet, så lenge sidequesten varer.</p>
         </>
       )}
       {showWorkout && (
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="label">Aktivitet</label><select name="sport" defaultValue={c.sports?.[0] ?? ""} className="input bg-white"><option value="">Alle</option>{Object.entries(SPORT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          {rule === "workout" && <div><label className="label">Periode</label><select name="window" defaultValue={c.window ?? "total"} className="input bg-white"><option value="total">Hele perioden</option><option value="week">Innenfor én uke</option></select></div>}
-          <div><label className="label">Min. km per økt</label><input name="min_km" inputMode="decimal" defaultValue={c.min_km ?? ""} className="input bg-white" /></div>
-          <div><label className="label">Min. minutter per økt</label><input name="min_minutes" inputMode="numeric" defaultValue={c.min_minutes ?? ""} className="input bg-white" /></div>
+          <label className="block"><span className="label">Aktivitet</span><select name="sport" defaultValue={c.sports?.[0] ?? ""} className="input bg-white"><option value="">Alle</option>{Object.entries(SPORT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          {rule === "workout" && <label className="block"><span className="label">Periode</span><select name="window" defaultValue={c.window ?? "total"} className="input bg-white"><option value="total">Hele perioden</option><option value="week">Innenfor én uke</option></select></label>}
+          <label className="block"><span className="label">Min. km per økt</span><input name="min_km" inputMode="decimal" defaultValue={c.min_km ?? ""} className="input bg-white" /></label>
+          <label className="block"><span className="label">Min. minutter per økt</span><input name="min_minutes" inputMode="numeric" defaultValue={c.min_minutes ?? ""} className="input bg-white" /></label>
           {rule === "workout" && <>
-            <div><label className="label">Antall økter</label><input name="count" inputMode="numeric" placeholder="1" defaultValue={c.count ?? ""} className="input bg-white" /></div>
-            <div><label className="label">Km til sammen</label><input name="sum_km" inputMode="decimal" defaultValue={c.sum_km ?? ""} className="input bg-white" /></div>
+            <label className="block"><span className="label">Antall økter</span><input name="count" inputMode="numeric" placeholder="1" defaultValue={c.count ?? ""} className="input bg-white" /></label>
+            <label className="block"><span className="label">Km til sammen</span><input name="sum_km" inputMode="decimal" defaultValue={c.sum_km ?? ""} className="input bg-white" /></label>
           </>}
         </div>
       )}
       <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-        <div><label className="label">Premie (valgfritt)</label><input name="prize" defaultValue={initial?.prize ?? ""} placeholder="F.eks. Slipper oppvasken" className="input bg-white" /></div>
-        <div><label className="label">🥃 å dele ut</label><input name="prizeShots" type="number" min="0" defaultValue={initial?.prizeShots ?? ""} placeholder="0" className="input bg-white" /></div>
+        <label className="block"><span className="label">Premie (valgfritt)</span><input name="prize" defaultValue={initial?.prize ?? ""} placeholder="F.eks. Slipper oppvasken" className="input bg-white" /></label>
+        <label className="block"><span className="label">🥃 å dele ut</span><input name="prizeShots" type="number" min="0" defaultValue={initial?.prizeShots ?? ""} placeholder="0" className="input bg-white" /></label>
       </div>
       <FormButtons submitLabel={submitLabel} cancel={cancel} remove={remove} />
     </form>
@@ -706,9 +706,9 @@ function AwardForm({ s, sq, task, update }: { s: DemoState; sq: DemoSidequest; t
           return (
             <li key={p.id} className="flex items-center gap-3 py-2">
               <Avatar name={p.name} size={30} />
-              <span className="flex-1 text-sm"><b>{p.name}</b> <span className="text-slate-400">· {pts} p</span></span>
+              <span className="flex-1 text-sm"><b>{p.name}</b> <span className="text-slate-600">· {pts} p</span></span>
               {a ? (
-                <button onClick={() => update((d) => ({ ...d, awards: d.awards.filter((x) => x.id !== a.id) }))} className="chip bg-emerald-50 text-emerald-700">🏆 Vinner · angre</button>
+                <button onClick={() => update((d) => ({ ...d, awards: d.awards.filter((x) => x.id !== a.id) }))} className="chip min-h-11 px-3.5 bg-emerald-50 text-emerald-700">🏆 Vinner · angre</button>
               ) : (
                 <button onClick={() => update((d) => notify({ ...d, awards: [...d.awards, { id: uid(), taskId: task.id, userId: p.id, at: new Date().toISOString() }] }, "🏆",
                   `${first(d, p.id)} vant premien i «${task.title}»: ${prize}`))} className="btn-ghost py-1">Gi premie</button>
@@ -734,17 +734,17 @@ function SidequestForm({ initial, save, cancel, remove, submitLabel }: { initial
       });
     }}>
       <div className="grid grid-cols-[4.5rem_1fr] gap-3">
-        <div><label className="label">Ikon</label><input name="emoji" defaultValue={initial?.emoji ?? "⭐"} className="input text-center" /></div>
-        <div><label className="label">Tittel</label><input name="title" required defaultValue={initial?.title} placeholder="F.eks. Fotojakt" className="input" /></div>
+        <label className="block"><span className="label">Ikon</span><input name="emoji" defaultValue={initial?.emoji ?? "⭐"} className="input text-center" /></label>
+        <label className="block"><span className="label">Tittel</span><input name="title" required defaultValue={initial?.title} placeholder="F.eks. Fotojakt" className="input" /></label>
       </div>
-      <div><label className="label">Beskrivelse</label><input name="description" defaultValue={initial?.description} className="input" /></div>
+      <label className="block"><span className="label">Beskrivelse</span><input name="description" defaultValue={initial?.description} className="input" /></label>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="label">Fra</label><input type="date" name="starts_on" required defaultValue={initial?.starts_on ?? new Date().toISOString().slice(0, 10)} className="input min-w-0" /></div>
-        <div><label className="label">Til</label><input type="date" name="ends_on" required defaultValue={initial?.ends_on ?? "2027-09-15"} className="input min-w-0" /></div>
+        <label className="block"><span className="label">Fra</span><input type="date" name="starts_on" required defaultValue={initial?.starts_on ?? new Date().toISOString().slice(0, 10)} className="input min-w-0" /></label>
+        <label className="block"><span className="label">Til</span><input type="date" name="ends_on" required defaultValue={initial?.ends_on ?? "2027-09-15"} className="input min-w-0" /></label>
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showDistance" defaultChecked={initial?.showDistance} /> Vis km-toppliste og treningsfeed</label>
-      <div><label className="label">Ukesmål i km (valgfritt)</label><input name="weeklyGoalKm" inputMode="decimal" defaultValue={initial?.weeklyGoalKm ?? ""} className="input" /></div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={initial?.published ?? true} /> Synlig for deltakerne</label>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="showDistance" defaultChecked={initial?.showDistance} /> Vis km-toppliste og treningsfeed</label>
+      <label className="block"><span className="label">Ukesmål i km (valgfritt)</span><input name="weeklyGoalKm" inputMode="decimal" defaultValue={initial?.weeklyGoalKm ?? ""} className="input" /></label>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="published" defaultChecked={initial?.published ?? true} /> Synlig for deltakerne</label>
       <FormButtons submitLabel={submitLabel} cancel={cancel} remove={remove} />
     </form>
   );
@@ -763,12 +763,34 @@ function FormButtons({ submitLabel, cancel, remove }: { submitLabel: string; can
 /** Ark som glir opp nedenfra (mobil) eller vises midt på (stor skjerm). */
 function Sheet({ title, close, children }: { title: string; close: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-fjord-950/50 backdrop-blur-sm sm:items-center" onClick={close}>
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <Modal label={title} close={close} className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-display text-2xl font-bold">{title}</h2>
           <button onClick={close} className="btn-icon" aria-label="Lukk">✕</button>
         </div>
+        {children}
+    </Modal>
+  );
+}
+
+/** Felles dialog: fokus flyttes inn, Escape lukker, fokus går tilbake etterpå, og siden bak låses. */
+function Modal({ label, close, className = "", children }: { label: string; close: () => void; className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close; });
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
+    document.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; prev?.focus?.(); };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-fjord-950/50 backdrop-blur-sm sm:items-center" onClick={close}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
+        className={`max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-white outline-none sm:rounded-3xl ${className}`} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -803,7 +825,7 @@ function Packing({ s, isOrg, update }: { s: DemoState; isOrg: boolean; update: (
                 {isOrg && (
                   <>
                     <button onClick={() => setRevealed(it, !it.revealed)}
-                      className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{it.revealed ? "👁️ Synlig" : "🔒 Skjult"}</button>
+                      className={`chip min-h-11 px-3.5 ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{it.revealed ? "👁️ Synlig" : "🔒 Skjult"}</button>
                     <button onClick={() => setEdit(it.id)} className="btn-icon hover:bg-fjord-50 hover:text-fjord-700" aria-label={`Rediger ${it.item}`}>✏️</button>
                   </>
                 )}
@@ -838,11 +860,11 @@ function PackForm({ cats, initial, save, cancel, remove, submitLabel }: { cats: 
       if (!initial) e.currentTarget.reset();
     }}>
       <div className="grid grid-cols-[1fr_8rem] gap-3">
-        <div><label className="label">Hva</label><input name="item" required defaultValue={initial?.item} placeholder="F.eks. Hodelykt" className="input" /></div>
-        <div><label className="label">Kategori</label><input name="category" list="pack-cats" defaultValue={initial?.category ?? cats[0] ?? ""} className="input" /></div>
+        <label className="block"><span className="label">Hva</span><input name="item" required defaultValue={initial?.item} placeholder="F.eks. Hodelykt" className="input" /></label>
+        <label className="block"><span className="label">Kategori</span><input name="category" list="pack-cats" defaultValue={initial?.category ?? cats[0] ?? ""} className="input" /></label>
       </div>
       <datalist id="pack-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="revealed" defaultChecked={initial?.revealed ?? false} /> Synlig for deltakerne</label>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="revealed" defaultChecked={initial?.revealed ?? false} /> Synlig for deltakerne</label>
       <FormButtons submitLabel={submitLabel} cancel={cancel} remove={remove} />
     </form>
   );
@@ -898,7 +920,7 @@ function GuessCard({ s, me, update, setToast, now }: { s: DemoState; me: string;
         {mine.length > 0 && (
           <ul className="mt-3 flex flex-col gap-1 text-sm">
             {mine.map((g, i) => (
-              <li key={g.id} className={`flex justify-between rounded-xl px-3 py-1.5 ${i === 0 ? "bg-fjord-50 font-semibold" : "text-slate-400 line-through"}`}>
+              <li key={g.id} className={`flex justify-between rounded-xl px-3 py-1.5 ${i === 0 ? "bg-fjord-50 font-semibold" : "text-slate-600 line-through"}`}>
                 <span>{g.text}</span><span className="text-xs font-normal">{fmtDate(g.at, { day: "numeric", month: "short" })}</span>
               </li>
             ))}
@@ -947,8 +969,8 @@ function DestinationAdmin({ s, update, setToast, now }: { s: DemoState; update: 
       <SectionTitle title={`Destinasjon: ${s.destination.name}`} sub={revealed ? "Avslørt for alle" : `Avsløres ${fmtDate(s.destination.revealAt, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`} />
       {!revealed && (
         <div className="mb-4 grid gap-2">
-          <label className="label">Avsløres</label>
-          <input type="datetime-local" className="input min-w-0" defaultValue="2027-09-15T20:00"
+          <label className="label" htmlFor="reveal-at">Avsløres</label>
+          <input id="reveal-at" type="datetime-local" className="input min-w-0" defaultValue="2027-09-15T20:00"
             onChange={(e) => e.target.value && update((d) => ({ ...d, destination: { ...d.destination, revealAt: osloToUtc(e.target.value).toISOString() } }))} />
           <button className="btn" onClick={() => {
             update((d) => ({ ...d, destination: { ...d.destination, revealAt: nowOf(d).toISOString() } }));
@@ -963,10 +985,10 @@ function DestinationAdmin({ s, update, setToast, now }: { s: DemoState; update: 
           return (
             <li key={p.id} className="flex items-center gap-3 py-2">
               <Avatar name={p.name} size={30} />
-              <span className="flex-1 text-sm"><b>{p.name.split(" ")[0]}</b>{g ? <> · {g.text}</> : <span className="text-slate-400"> · har ikke gjettet</span>}</span>
+              <span className="flex-1 text-sm"><b>{p.name.split(" ")[0]}</b>{g ? <> · {g.text}</> : <span className="text-slate-600"> · har ikke gjettet</span>}</span>
               {g && (
                 <button onClick={() => update((d) => ({ ...d, guesses: d.guesses.map((x) => x.id === g.id ? { ...x, hit: !isHit(d, x) } : x) }))}
-                  className={`chip ${isHit(s, g) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{isHit(s, g) ? "🎯 Treff" : "Marker treff"}</button>
+                  className={`chip min-h-11 px-3.5 ${isHit(s, g) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isHit(s, g) ? "🎯 Treff" : "Marker treff"}</button>
               )}
             </li>
           );
@@ -998,19 +1020,19 @@ function NextCard({ item, now, open }: { item: DemoPlanItem; now: Date; open: ()
 function PlanRow({ p, now, isOrg, open }: { p: DemoPlanItem; now: Date; isOrg: boolean; open: () => void }) {
   const visible = isRevealed(p, now);
   return (
-    <li className="relative flex gap-3 py-2.5">
-      <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-500">{p.time}</span>
+    <div className="relative flex gap-3 py-2.5">
+      <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-600">{p.time}</span>
       <span className="relative z-10 mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white"><span className="h-2.5 w-2.5 rounded-full bg-fjord-500 ring-4 ring-fjord-100" /></span>
-      <button onClick={open} className="min-w-0 flex-1 text-left">
+      <button onClick={open} className="min-h-11 min-w-0 flex-1 text-left">
         <p className="font-semibold">{p.title}</p>
-        {p.location && <p className="text-sm text-slate-500">📍 {p.location}</p>}
+        {p.location && <p className="text-sm text-slate-600">📍 {p.location}</p>}
         <div className="mt-1 flex flex-wrap gap-1.5">
           <span className="chip bg-fjord-50 text-fjord-700">{KINDS[p.kind] ?? p.kind}</span>
-          {isOrg && <span className={`chip ${visible ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{visible ? "👁️ Synlig nå" : `🔒 ${revealLabel(p.reveal, p.revealMin)}`}</span>}
+          {isOrg && <span className={`chip ${visible ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{visible ? "👁️ Synlig nå" : `🔒 ${revealLabel(p.reveal, p.revealMin)}`}</span>}
         </div>
       </button>
-      <span className="pt-1 text-slate-300">›</span>
-    </li>
+      <span aria-hidden className="pt-1 text-slate-400">›</span>
+    </div>
   );
 }
 
@@ -1023,10 +1045,10 @@ function DayList({ items, now, isOrg, openPlace, edit }: { items: DemoPlanItem[]
           <div className="mb-2 flex items-baseline gap-2"><h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2></div>
           <ul className="relative flex flex-col before:absolute before:bottom-4 before:left-[4.2rem] before:top-4 before:w-px before:bg-fjord-100">
             {items.filter((p) => p.day === day).sort((a, b) => a.time.localeCompare(b.time)).map((p) => (
-              <div key={p.id} className="flex items-start">
-                <div className="flex-1"><PlanRow p={p} now={now} isOrg={isOrg} open={() => openPlace(p.id)} /></div>
+              <li key={p.id} className="flex items-start">
+                <div className="min-w-0 flex-1"><PlanRow p={p} now={now} isOrg={isOrg} open={() => openPlace(p.id)} /></div>
                 {edit && <button onClick={() => edit(p.id)} className="btn-icon mt-2 hover:bg-fjord-50 hover:text-fjord-700" aria-label={`Rediger ${p.title}`}>✏️</button>}
-              </div>
+              </li>
             ))}
           </ul>
         </section>
@@ -1053,8 +1075,7 @@ function Program({ s, openPlace }: { s: DemoState; openPlace: (id: string) => vo
 function PlaceSheet({ item, isOrg, now, close, edit, remove }: { item: DemoPlanItem; isOrg: boolean; now: Date; close: () => void; edit: () => void; remove: () => void }) {
   const dir = directionsUrl({ lat: item.lat ?? null, lng: item.lng ?? null, address: item.address ?? null, location: item.location ?? null, map_url: null });
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-fjord-950/50 backdrop-blur-sm sm:items-center" onClick={close}>
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <Modal label={item.title} close={close}>
         {item.lat != null && item.lng != null ? (
           <iframe title={`Kart over ${item.location ?? item.title}`} src={embedMapUrl(item.lat, item.lng)} className="h-56 w-full border-0" loading="lazy" />
         ) : (
@@ -1063,7 +1084,7 @@ function PlaceSheet({ item, isOrg, now, close, edit, remove }: { item: DemoPlanI
         <div className="flex flex-col gap-3 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="eyebrow text-fjord-500">{fmtDate(item.day, { weekday: "long", day: "numeric", month: "long" })} · kl. {item.time} · {relTime(startOf(item), now)}</p>
+              <p className="eyebrow text-fjord-700">{fmtDate(item.day, { weekday: "long", day: "numeric", month: "long" })} · kl. {item.time} · {relTime(startOf(item), now)}</p>
               <h2 className="mt-1 font-display text-2xl font-bold">{item.title}</h2>
             </div>
             <button onClick={close} className="btn-icon" aria-label="Lukk">✕</button>
@@ -1071,7 +1092,7 @@ function PlaceSheet({ item, isOrg, now, close, edit, remove }: { item: DemoPlanI
           {(item.location || item.address) && (
             <div className="rounded-2xl bg-fjord-50 p-4">
               <p className="font-semibold">📍 {item.location}</p>
-              {item.address && <p className="text-sm text-slate-500">{item.address}</p>}
+              {item.address && <p className="text-sm text-slate-600">{item.address}</p>}
             </div>
           )}
           {item.info && <p className="whitespace-pre-wrap">{item.info}</p>}
@@ -1090,8 +1111,7 @@ function PlaceSheet({ item, isOrg, now, close, edit, remove }: { item: DemoPlanI
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1127,23 +1147,23 @@ function PlanForm({ s, initial, save, remove, submitLabel }: { s: DemoState; ini
       });
       if (!initial) e.currentTarget.reset();
     }}>
-      <div className="grid grid-cols-3 gap-3">
-        <div className="col-span-2"><label className="label">Dag</label><input type="date" name="day" required defaultValue={initial?.day ?? s.trip.starts_on} className="input min-w-0" /></div>
-        <div><label className="label">Klokka</label><input type="time" name="time" required defaultValue={initial?.time} className="input min-w-0" /></div>
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-3">
+        <label className="block min-[360px]:col-span-2"><span className="label">Dag</span><input type="date" name="day" required defaultValue={initial?.day ?? s.trip.starts_on} className="input min-w-0" /></label>
+        <label className="block"><span className="label">Klokka</span><input type="time" name="time" required defaultValue={initial?.time} className="input min-w-0" /></label>
       </div>
-      <div className="grid grid-cols-[1fr_8.5rem] gap-3">
-        <div><label className="label">Hva</label><input name="title" required defaultValue={initial?.title} placeholder="F.eks. Lunsj" className="input" /></div>
-        <div><label className="label">Type</label><select name="kind" defaultValue={initial?.kind ?? "plan"} className="input">{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-[1fr_8.5rem]">
+        <label className="block"><span className="label">Hva</span><input name="title" required defaultValue={initial?.title} placeholder="F.eks. Lunsj" className="input" /></label>
+        <label className="block"><span className="label">Type</span><select name="kind" defaultValue={initial?.kind ?? "plan"} className="input">{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div><label className="label">Sted</label><input name="location" defaultValue={initial?.location} placeholder="F.eks. Kafé Lofoten" className="input" /></div>
-        <div><label className="label">Adresse</label><input name="address" defaultValue={initial?.address} className="input" /></div>
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+        <label className="block"><span className="label">Sted</span><input name="location" defaultValue={initial?.location} placeholder="F.eks. Kafé Lofoten" className="input" /></label>
+        <label className="block"><span className="label">Adresse</span><input name="address" defaultValue={initial?.address} className="input" /></label>
       </div>
-      <div><label className="label">Kart (koordinater eller Google Maps-lenke)</label><input name="map" defaultValue={initial?.lat != null && initial?.lng != null ? `${initial.lat}, ${initial.lng}` : ""} placeholder="68.154, 14.203" className="input" /></div>
-      <div><label className="label">Info til deltakerne</label><textarea name="info" rows={2} defaultValue={initial?.info} className="input" placeholder="Hva de trenger å vite når de kommer dit" /></div>
-      <div><label className="label">Hemmelig notat (bare arrangører)</label><input name="note" defaultValue={initial?.note} className="input" /></div>
-      <div><label className="label">Vis for deltakerne</label>
-        <select name="reveal" defaultValue={rv} className="input">{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
+      <label className="block"><span className="label">Kart (koordinater eller Google Maps-lenke)</span><input name="map" defaultValue={initial?.lat != null && initial?.lng != null ? `${initial.lat}, ${initial.lng}` : ""} placeholder="68.154, 14.203" className="input" /></label>
+      <label className="block"><span className="label">Info til deltakerne</span><textarea name="info" rows={2} defaultValue={initial?.info} className="input" placeholder="Hva de trenger å vite når de kommer dit" /></label>
+      <label className="block"><span className="label">Hemmelig notat (bare arrangører)</span><input name="note" defaultValue={initial?.note} className="input" /></label>
+      <label className="block"><span className="label">Vis for deltakerne</span>
+        <select name="reveal" defaultValue={rv} className="input">{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
       <FormButtons submitLabel={submitLabel} remove={remove} />
     </form>
   );
@@ -1203,10 +1223,10 @@ function HintForm({ s, initial, save, cancel, remove, submitLabel }: { s: DemoSt
     }}>
       <textarea name="body" required rows={3} defaultValue={initial?.body} className="input" placeholder="F.eks. Ta med noe du tåler å bli våt i 💦" />
       <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
-        <button type="button" onClick={() => setWhen("now")} className={`flex-1 rounded-full py-1.5 ${when === "now" ? "bg-fjord-600 text-white" : "text-slate-500"}`}>Slipp nå</button>
-        <button type="button" onClick={() => setWhen("later")} className={`flex-1 rounded-full py-1.5 ${when === "later" ? "bg-fjord-600 text-white" : "text-slate-500"}`}>{initial ? "Tidspunkt" : "Planlegg"}</button>
+        <button type="button" onClick={() => setWhen("now")} className={`seg ${when === "now" ? "bg-fjord-600 text-white" : "text-slate-600"}`}>Slipp nå</button>
+        <button type="button" onClick={() => setWhen("later")} className={`seg ${when === "later" ? "bg-fjord-600 text-white" : "text-slate-600"}`}>{initial ? "Tidspunkt" : "Planlegg"}</button>
       </div>
-      {when === "later" && <input type="datetime-local" name="at" required defaultValue={initial ? toOsloLocal(initial.publish_at) : ""} className="input min-w-0" />}
+      {when === "later" && <input type="datetime-local" name="at" required aria-label="Når hintet slippes" defaultValue={initial ? toOsloLocal(initial.publish_at) : ""} className="input min-w-0" />}
       <FormButtons submitLabel={submitLabel} cancel={cancel} remove={remove} />
     </form>
   );
@@ -1242,8 +1262,8 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
             e.currentTarget.reset();
           }}>
             <div className="grid grid-cols-[8rem_1fr] gap-2">
-              <select name="to" required className="input bg-white">{s.people.filter((p) => p.id !== me).map((p) => <option key={p.id} value={p.id}>{p.name.split(" ")[0]}</option>)}</select>
-              <input name="reason" placeholder="Hvorfor?" className="input bg-white" />
+              <select name="to" required aria-label="Hvem skal få straffeshoten" className="input bg-white">{s.people.filter((p) => p.id !== me).map((p) => <option key={p.id} value={p.id}>{p.name.split(" ")[0]}</option>)}</select>
+              <input name="reason" placeholder="Hvorfor?" aria-label="Hvorfor" className="input bg-white" />
             </div>
             <button className="btn">Gi straffeshot</button>
           </form>
@@ -1253,13 +1273,13 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
             <li key={x.id} className="flex items-start gap-3 py-2.5">
               <Avatar name={nameOf(s, x.to)} size={32} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm"><b>{first(s, x.to)}</b> <span className="text-slate-500">fra {first(s, x.from)}</span></p>
+                <p className="text-sm"><b>{first(s, x.to)}</b> <span className="text-slate-600">fra {first(s, x.from)}</span></p>
                 {x.reason && <p className="text-sm">{x.reason}</p>}
-                <p className="text-xs text-slate-400">{fmtDate(x.at, { day: "numeric", month: "short" })}</p>
+                <p className="text-xs text-slate-600">{fmtDate(x.at, { day: "numeric", month: "short" })}</p>
               </div>
               {(x.to === me || isOrg) && !x.taken ? (
-                <button onClick={() => update((d) => notify({ ...d, shots: d.shots.map((y) => y.id === x.id ? { ...y, taken: true } : y) }, "🍻", `${first(d, x.to)} tok straffeshoten sin. Skål!`))} className="chip bg-sun-300/50 text-fjord-950">Skål ✓</button>
-              ) : x.taken ? <span className="chip bg-emerald-50 text-emerald-700">Tatt</span> : <span className="chip bg-slate-100 text-slate-500">Venter</span>}
+                <button onClick={() => update((d) => notify({ ...d, shots: d.shots.map((y) => y.id === x.id ? { ...y, taken: true } : y) }, "🍻", `${first(d, x.to)} tok straffeshoten sin. Skål!`))} className="chip min-h-11 px-3.5 bg-sun-300/50 text-fjord-950">Skål ✓</button>
+              ) : x.taken ? <span className="chip bg-emerald-50 text-emerald-700">Tatt</span> : <span className="chip bg-slate-100 text-slate-600">Venter</span>}
               {isOrg && <button onClick={() => setEditShot(x.id)} className="btn-icon hover:bg-fjord-50 hover:text-fjord-700" aria-label="Rediger">✏️</button>}
             </li>
           ))}
@@ -1276,7 +1296,7 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
               <li key={p.id} className="flex items-center gap-3 py-2.5">
                 <Avatar name={p.name} size={40} />
                 <div className="flex-1">
-                  <p className="font-semibold">{p.name}{p.id === me && <span className="font-normal text-slate-400"> (deg)</span>}</p>
+                  <p className="font-semibold">{p.name}{p.id === me && <span className="font-normal text-slate-600"> (deg)</span>}</p>
                   <div className="mt-0.5 flex flex-wrap gap-1.5">
                     <span className={`chip ${p.role === "organizer" ? "bg-sun-300/50 text-fjord-950" : "bg-fjord-50 text-fjord-700"}`}>{p.role === "organizer" ? "Arrangør" : "Deltaker"}</span>
                     {owed > 0 && <span className="chip bg-amber-100 text-amber-900">🥃 {owed} til gode</span>}
@@ -1292,8 +1312,8 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
       {(addPerson || person) && (
         <Sheet title={person ? "Rediger person" : "Legg til person"} close={() => { setAddPerson(false); setEditPerson(null); }}>
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); savePerson(person?.id, new FormData(e.currentTarget)); setAddPerson(false); setEditPerson(null); }}>
-            <div><label className="label">Navn</label><input name="name" required defaultValue={person?.name} className="input" /></div>
-            <div><label className="label">Rolle</label><select name="role" defaultValue={person?.role ?? "participant"} className="input"><option value="participant">Deltaker</option><option value="organizer">Arrangør</option></select></div>
+            <label className="block"><span className="label">Navn</span><input name="name" required defaultValue={person?.name} className="input" /></label>
+            <label className="block"><span className="label">Rolle</span><select name="role" defaultValue={person?.role ?? "participant"} className="input"><option value="participant">Deltaker</option><option value="organizer">Arrangør</option></select></label>
             <FormButtons submitLabel={person ? "Lagre" : "Legg til"} cancel={() => { setAddPerson(false); setEditPerson(null); }}
               remove={person && person.id !== me ? () => { if (confirm(`Fjerne ${person.name} fra turen?`)) { update((d) => ({ ...d, people: d.people.filter((x) => x.id !== person.id) })); setEditPerson(null); } } : undefined} />
           </form>
@@ -1306,9 +1326,9 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
             update((d) => ({ ...d, shots: d.shots.map((y) => y.id === shot.id ? { ...y, to: String(f.get("to")), reason: String(f.get("reason") ?? "").trim(), taken: f.get("taken") === "on" } : y) }));
             setEditShot(null);
           }}>
-            <div><label className="label">Til</label><select name="to" defaultValue={shot.to} className="input">{s.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-            <div><label className="label">Hvorfor</label><input name="reason" defaultValue={shot.reason} className="input" /></div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="taken" defaultChecked={shot.taken} /> Tatt</label>
+            <label className="block"><span className="label">Til</span><select name="to" defaultValue={shot.to} className="input">{s.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label className="block"><span className="label">Hvorfor</span><input name="reason" defaultValue={shot.reason} className="input" /></label>
+            <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="taken" defaultChecked={shot.taken} /> Tatt</label>
             <FormButtons submitLabel="Lagre" cancel={() => setEditShot(null)}
               remove={() => { if (confirm("Slette straffeshoten?")) { update((d) => ({ ...d, shots: d.shots.filter((y) => y.id !== shot.id) })); setEditShot(null); } }} />
           </form>
@@ -1330,7 +1350,7 @@ function Feed({ s, me }: { s: DemoState; me: string }) {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-fjord-50 text-xl">{n.icon}</span>
             <div className="min-w-0 flex-1">
               <p className={`text-sm ${!seen.has(n.id) && n.by !== me ? "font-semibold" : ""}`}>{n.text}</p>
-              <p className="text-xs text-slate-400">{fmtDate(n.at, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+              <p className="text-xs text-slate-600">{fmtDate(n.at, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
             </div>
           </li>
         ))}
@@ -1351,16 +1371,16 @@ function TripForm({ s, update, done }: { s: DemoState; update: (f: (d: DemoState
       }));
       done();
     }}>
-      <div><label className="label">Navn på turen</label><input name="name" required defaultValue={s.trip.name} className="input" /></div>
+      <label className="block"><span className="label">Navn på turen</span><input name="name" required defaultValue={s.trip.name} className="input" /></label>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="label">Fra</label><input type="date" name="starts_on" required defaultValue={s.trip.starts_on} className="input min-w-0" /></div>
-        <div><label className="label">Til</label><input type="date" name="ends_on" required defaultValue={s.trip.ends_on} className="input min-w-0" /></div>
+        <label className="block"><span className="label">Fra</span><input type="date" name="starts_on" required defaultValue={s.trip.starts_on} className="input min-w-0" /></label>
+        <label className="block"><span className="label">Til</span><input type="date" name="ends_on" required defaultValue={s.trip.ends_on} className="input min-w-0" /></label>
       </div>
-      <p className="eyebrow mt-2 text-fjord-500">🔒 Destinasjonen (hemmelig)</p>
-      <div><label className="label">Hvor</label><input name="dest" required defaultValue={s.destination.name} className="input" /></div>
-      <div><label className="label">Undertittel ved avsløringen</label><input name="tagline" defaultValue={s.destination.tagline} className="input" /></div>
-      <div><label className="label">Kart (koordinater)</label><input name="map" defaultValue={`${s.destination.lat}, ${s.destination.lng}`} className="input" /></div>
-      <div><label className="label">Avsløres</label><input type="datetime-local" name="revealAt" required defaultValue={toOsloLocal(s.destination.revealAt)} className="input min-w-0" /></div>
+      <p className="eyebrow mt-2 text-fjord-700">🔒 Destinasjonen (hemmelig)</p>
+      <label className="block"><span className="label">Hvor</span><input name="dest" required defaultValue={s.destination.name} className="input" /></label>
+      <label className="block"><span className="label">Undertittel ved avsløringen</span><input name="tagline" defaultValue={s.destination.tagline} className="input" /></label>
+      <label className="block"><span className="label">Kart (koordinater)</span><input name="map" defaultValue={`${s.destination.lat}, ${s.destination.lng}`} className="input" /></label>
+      <label className="block"><span className="label">Avsløres</span><input type="datetime-local" name="revealAt" required defaultValue={toOsloLocal(s.destination.revealAt)} className="input min-w-0" /></label>
       <FormButtons submitLabel="Lagre" />
     </form>
   );

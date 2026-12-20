@@ -1,6 +1,6 @@
 // Små, delte UI-byggeklosser.
 
-const AVATAR_COLORS = ["bg-fjord-500", "bg-sky-500", "bg-indigo-500", "bg-teal-500", "bg-amber-500", "bg-rose-400", "bg-violet-500", "bg-emerald-500"];
+const AVATAR_COLORS = ["bg-fjord-600", "bg-sky-700", "bg-indigo-600", "bg-teal-700", "bg-amber-700", "bg-rose-600", "bg-violet-600", "bg-emerald-700"];
 
 export function Avatar({ name, url, size = 36 }: { name: string; url?: string | null; size?: number }) {
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";

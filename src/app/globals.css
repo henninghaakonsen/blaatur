@@ -24,6 +24,10 @@
 
 :root { color-scheme: light; }
 html { -webkit-tap-highlight-color: transparent; }
+/* Tydelig fokusring for tastatur og skjermleser-navigasjon, synlig på både lys og mørk bakgrunn. */
+:focus-visible { outline: 3px solid var(--color-fjord-600); outline-offset: 2px; box-shadow: 0 0 0 5px #fff; border-radius: 0.75rem; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--color-fjord-600); flex-shrink: 0; }
 body {
   @apply bg-fjord-50 font-sans text-ink;
   background-image: radial-gradient(120% 60% at 50% -10%, #dbe9f8 0%, transparent 60%);
@@ -33,16 +37,20 @@ body {
 @layer components {
   .card { @apply rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,34,61,0.04),0_8px_24px_-12px_rgba(16,34,61,0.12)]; }
   .card-link { @apply transition hover:-translate-y-0.5 hover:shadow-[0_1px_2px_rgba(16,34,61,0.06),0_14px_32px_-14px_rgba(16,34,61,0.25)]; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-fjord-600 px-4 py-3 font-semibold text-white shadow-sm shadow-fjord-900/20 transition hover:bg-fjord-700 active:scale-[0.98] disabled:opacity-50; }
-  .btn-ghost { @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-fjord-50 px-3 py-2 text-sm font-semibold text-fjord-700 transition hover:bg-fjord-100; }
-  .btn-icon { @apply grid h-8 w-8 place-items-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600; }
-  .input { @apply w-full rounded-2xl border-0 bg-fjord-50 px-4 py-3 text-ink ring-1 ring-fjord-100 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-fjord-400; }
-  .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-fjord-600 px-4 py-3 font-semibold text-white shadow-sm shadow-fjord-900/20 transition hover:bg-fjord-700 active:scale-[0.98] disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-fjord-50 px-3.5 py-2 text-sm font-semibold text-fjord-700 transition hover:bg-fjord-100; }
+  .btn-icon { @apply grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-600 transition hover:bg-red-50 hover:text-red-600; }
+  .input { @apply w-full rounded-2xl border-0 bg-fjord-50 px-4 py-3 text-ink ring-1 ring-fjord-100 transition placeholder:text-slate-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-fjord-400; }
+  .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600; }
   .h1 { @apply font-display text-3xl font-bold tracking-tight text-ink; }
   .h2 { @apply font-display text-lg font-semibold tracking-tight text-ink; }
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em]; }
-  .muted { @apply text-sm text-slate-500; }
+  .muted { @apply text-sm text-slate-600; }
   .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  /* Segmentknapper (to–tre valg ved siden av hverandre): minst 44 px høye. */
+  .seg { @apply min-h-11 flex-1 rounded-full px-2 py-2 text-sm font-semibold; }
+  /* Gir små elementer (chips, avkrysning) en trykkflate på minst 44 px uten å gjøre dem større visuelt. */
+  .hit { @apply relative after:absolute after:-inset-2.5 after:content-['']; }
   details > summary { list-style: none; }
   details > summary::-webkit-details-marker { display: none; }
 }
