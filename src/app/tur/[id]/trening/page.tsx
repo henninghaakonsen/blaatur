@@ -4,6 +4,7 @@ import { getTripContext } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
+import { Avatar, Empty, SPORT_EMOJI } from "@/components/ui";
 import { addManualWorkout, deleteWorkout } from "../actions";
 
 export default function TrainingPage(props: PageProps<"/tur/[id]/trening">) {
@@ -44,56 +45,69 @@ async function Training({ params, searchParams }: { params: PageProps<"/tur/[id]
   return (
     <>
       {!strava && (
-        <Link href="/profil" className="card flex items-center gap-3 bg-orange-50 ring-orange-200">
-          <span className="text-2xl">🔗</span>
-          <span className="flex-1 text-sm">Koble til Strava, så kommer øktene dine inn automatisk.</span>
-          <span className="btn-ghost">Koble til</span>
+        <Link href="/profil" className="card card-link flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#FC5200]/10 text-xl">🔗</span>
+          <span className="flex-1 text-sm"><b>Koble til Strava</b><br /><span className="text-slate-500">så kommer øktene dine inn automatisk</span></span>
+          <span className="text-xl text-slate-300" aria-hidden>›</span>
         </Link>
       )}
 
       {goal && (
         <section className="card">
-          <div className="flex items-baseline justify-between">
-            <h2 className="h2">Ukesmålet ditt</h2>
-            <p className="font-semibold">{km(myWeekKm * 1000)} / {goal} km</p>
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="eyebrow text-fjord-500">Ukesmålet ditt</p>
+              <p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-400">/ {goal} km</span></p>
+            </div>
+            <span className="text-3xl">{myWeekKm >= goal ? "🏆" : "🎯"}</span>
           </div>
-          <div className="mt-2 h-3 overflow-hidden rounded-full bg-fjord-100">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, (myWeekKm / goal) * 100)}%` }} />
+          <div className="mt-3 h-3 overflow-hidden rounded-full bg-fjord-50">
+            <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${Math.min(100, (myWeekKm / goal) * 100)}%` }} />
           </div>
         </section>
       )}
 
       <section className="card">
-        <div className="flex items-center justify-between">
-          <h2 className="h2">Toppliste</h2>
-          <div className="flex gap-1 text-sm">
-            <Link href="?periode=totalt" className={`rounded-full px-3 py-1 ${period === "totalt" ? "bg-fjord-600 text-white" : "ring-1 ring-fjord-100"}`}>Totalt</Link>
-            <Link href="?periode=uke" className={`rounded-full px-3 py-1 ${period === "uke" ? "bg-fjord-600 text-white" : "ring-1 ring-fjord-100"}`}>Denne uka</Link>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="h2">Toppliste</h2>
+            <p className="muted">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(trip.training_starts_on, { day: "numeric", month: "short" })}`}</p>
+          </div>
+          <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
+            <Link href="?periode=totalt" className={`rounded-full px-3 py-1.5 transition ${period === "totalt" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-500"}`}>Totalt</Link>
+            <Link href="?periode=uke" className={`rounded-full px-3 py-1.5 transition ${period === "uke" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-500"}`}>Uka</Link>
           </div>
         </div>
-        <p className="muted mt-1">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(trip.training_starts_on)}`}</p>
-        <ol className="mt-3 flex flex-col gap-2.5">
-          {(board ?? []).map((r, i) => (
-            <li key={r.user_id} className="flex items-center gap-3">
-              <span className="w-6 text-center font-bold text-fjord-600">{i < 3 && Number(r.distance_m) > 0 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
-              <div className="flex-1">
-                <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className={r.user_id === user.id ? "font-semibold" : ""}>{r.display_name}</span>
-                  <span className="font-semibold">{km(r.distance_m)} km</span>
+        <ol className="flex flex-col gap-1">
+          {(board ?? []).map((r, i) => {
+            const medal = i < 3 && Number(r.distance_m) > 0 ? ["🥇", "🥈", "🥉"][i] : null;
+            const me = r.user_id === user.id;
+            return (
+              <li key={r.user_id} className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${me ? "bg-fjord-50" : ""}`}>
+                <span className="w-6 text-center text-sm font-bold text-slate-400">{medal ?? i + 1}</span>
+                <Avatar name={r.display_name} url={r.avatar_url} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`truncate ${me ? "font-bold" : "font-medium"}`}>{r.display_name}</span>
+                    <span className="font-display font-bold tabular-nums">{km(r.distance_m)} <span className="text-xs font-medium text-slate-400">km</span></span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fjord-100/70">
+                    <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(Number(r.distance_m) / max) * 100}%` }} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-400">{r.workouts} økter · {duration(r.moving_time_s)}</p>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-fjord-50">
-                  <div className="h-full rounded-full bg-fjord-500" style={{ width: `${(Number(r.distance_m) / max) * 100}%` }} />
-                </div>
-                <p className="muted mt-0.5 text-xs">{r.workouts} økter · {duration(r.moving_time_s)}</p>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
       </section>
 
-      <details className="card">
-        <summary className="h2 cursor-pointer">+ Registrer økt manuelt</summary>
-        <form action={addManualWorkout} className="mt-3 grid gap-3">
+      <details className="card group">
+        <summary className="flex cursor-pointer items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-fjord-50 text-xl text-fjord-600 transition group-open:rotate-45">+</span>
+          <span className="h2 flex-1">Registrer økt manuelt</span>
+        </summary>
+        <form action={addManualWorkout} className="mt-4 grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Type</label>
               <select name="sport_type" className="input" defaultValue="Run">{Object.entries(SPORT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
@@ -101,7 +115,7 @@ async function Training({ params, searchParams }: { params: PageProps<"/tur/[id]
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Distanse (km)</label><input name="distance_km" inputMode="decimal" className="input" placeholder="0" /></div>
-            <div><label className="label">Tid (minutter)</label><input name="minutes" type="number" min="0" className="input" /></div>
+            <div><label className="label">Tid (min)</label><input name="minutes" type="number" min="0" className="input" placeholder="0" /></div>
           </div>
           <input name="name" placeholder="Beskrivelse (valgfritt)" className="input" />
           <button className="btn">Lagre økt</button>
@@ -109,29 +123,33 @@ async function Training({ params, searchParams }: { params: PageProps<"/tur/[id]
       </details>
 
       <section className="card">
-        <div className="flex items-center justify-between">
+        <div className="mb-1 flex items-center justify-between">
           <h2 className="h2">Siste økter</h2>
           <PoweredByStrava />
         </div>
-        <p className="muted mt-1">Strava-økter vises bare for de som har valgt å dele dem med gjengen.</p>
-        <ul className="mt-2 flex flex-col divide-y divide-slate-100">
+        <p className="muted mb-2 text-xs">Strava-økter vises bare for de som har valgt å dele dem med gjengen.</p>
+        <ul className="flex flex-col">
           {(feed ?? []).map((w) => (
-            <li key={w.id} className="flex items-center gap-3 py-2.5">
-              <div className="flex-1">
-                <p className="text-sm"><b>{w.profiles.display_name.split(" ")[0]}</b> · {sportLabel(w.sport_type)}{w.name ? `: ${w.name}` : ""}</p>
-                <p className="muted">
-                  {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })}
-                  {Number(w.distance_m) > 0 && ` · ${km(w.distance_m)} km`}
-                  {w.moving_time_s > 0 && ` · ${duration(w.moving_time_s)}`}
-                </p>
-                {w.strava_id && <ViewOnStrava id={w.strava_id} />}
+            <li key={w.id} className="flex items-start gap-3 border-t border-fjord-50 py-3 first:border-0">
+              <div className="relative">
+                <Avatar name={w.profiles.display_name} size={40} />
+                <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-white text-xs shadow-sm">{SPORT_EMOJI[w.sport_type] ?? "💪"}</span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm"><b>{w.profiles.display_name.split(" ")[0]}</b> <span className="text-slate-500">· {w.name || sportLabel(w.sport_type)}</span></p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {Number(w.distance_m) > 0 && <span className="chip bg-fjord-50 text-fjord-700">{km(w.distance_m)} km</span>}
+                  {w.moving_time_s > 0 && <span className="chip bg-fjord-50 text-fjord-700">{duration(w.moving_time_s)}</span>}
+                  <span className="text-xs text-slate-400">{fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })}</span>
+                </div>
+                {w.strava_id && <div className="mt-1"><ViewOnStrava id={w.strava_id} /></div>}
               </div>
               {w.user_id === user.id && (
-                <form action={deleteWorkout.bind(null, w.id)}><button className="muted hover:text-red-600" aria-label="Slett">✕</button></form>
+                <form action={deleteWorkout.bind(null, w.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
               )}
             </li>
           ))}
-          {!(feed ?? []).length && <li className="muted py-2">Ingen økter ennå. Ut på tur! 🏃‍♀️</li>}
+          {!(feed ?? []).length && <li><Empty icon="🏃‍♀️">Ingen økter ennå. Ut på tur!</Empty></li>}
         </ul>
       </section>
     </>

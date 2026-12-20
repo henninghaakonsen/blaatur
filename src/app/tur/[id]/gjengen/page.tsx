@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { getTripContext } from "@/lib/trip";
+import { Avatar } from "@/components/ui";
 import { CopyLink } from "@/components/copy-link";
 import { removeMember, rotateInvite, setMemberRole, updateTrip } from "../actions";
 
@@ -25,21 +26,20 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
     <>
       <section className="card">
         <h2 className="h2">Med på turen ({members?.length ?? 0})</h2>
-        <ul className="mt-2 flex flex-col divide-y divide-slate-100">
+        <ul className="mt-2 flex flex-col divide-y divide-fjord-50">
           {(members ?? []).map((m) => (
-            <li key={m.user_id} className="flex items-center gap-3 py-2">
-              {m.profiles.avatar_url
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={m.profiles.avatar_url} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />
-                : <span className="grid h-8 w-8 place-items-center rounded-full bg-fjord-100 text-sm font-semibold">{m.profiles.display_name.slice(0, 1)}</span>}
-              <span className="flex-1">{m.profiles.display_name}{m.user_id === user.id && " (deg)"}</span>
-              <span className="muted">{m.role === "organizer" ? "Arrangør" : "Deltaker"}</span>
+            <li key={m.user_id} className="flex items-center gap-3 py-2.5">
+              <Avatar name={m.profiles.display_name} url={m.profiles.avatar_url} size={40} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{m.profiles.display_name}{m.user_id === user.id && <span className="font-normal text-slate-400"> (deg)</span>}</p>
+                <p className={`chip mt-0.5 ${m.role === "organizer" ? "bg-sun-300/50 text-fjord-950" : "bg-fjord-50 text-fjord-700"}`}>{m.role === "organizer" ? "Arrangør" : "Deltaker"}</p>
+              </div>
               {isOrganizer && m.user_id !== user.id && (
                 <>
                   <form action={setMemberRole.bind(null, id, m.user_id, m.role === "organizer" ? "participant" : "organizer")}>
                     <button className="btn-ghost text-xs">{m.role === "organizer" ? "Gjør til deltaker" : "Gjør til arrangør"}</button>
                   </form>
-                  <form action={removeMember.bind(null, id, m.user_id)}><button className="muted hover:text-red-600" aria-label="Fjern">✕</button></form>
+                  <form action={removeMember.bind(null, id, m.user_id)}><button className="btn-icon" aria-label="Fjern">✕</button></form>
                 </>
               )}
             </li>

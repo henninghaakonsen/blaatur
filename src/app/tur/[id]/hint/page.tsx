@@ -28,19 +28,19 @@ async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"]
       </section>
       <section className="card">
         <h2 className="h2">Alle hint</h2>
-        <ul className="mt-2 flex flex-col divide-y divide-slate-100">
+        <ul className="mt-2 flex flex-col divide-y divide-fjord-50">
           {(data ?? []).map((h) => {
             const scheduled = new Date(h.publish_at) > now;
             return (
               <li key={h.id} className="flex gap-3 py-2.5">
                 <div className="flex-1">
                   <p className="whitespace-pre-wrap">{h.body}</p>
-                  <p className="muted">
-                    {scheduled ? "⏰ Planlagt " : "✅ Publisert "}
+                  <p className={`chip mt-1.5 ${scheduled ? "bg-sun-300/50 text-fjord-950" : "bg-emerald-50 text-emerald-700"}`}>
+                    {scheduled ? "⏰ Planlagt " : "✓ Publisert "}
                     {fmtDate(h.publish_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                   </p>
                 </div>
-                <form action={deleteHint.bind(null, h.id)}><button className="muted hover:text-red-600" aria-label="Slett">✕</button></form>
+                <form action={deleteHint.bind(null, h.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
               </li>
             );
           })}

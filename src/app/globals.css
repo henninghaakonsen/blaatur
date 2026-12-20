@@ -1,24 +1,48 @@
 @import "tailwindcss";
 
 @theme {
-  --color-fjord-50: #eef6fb;
-  --color-fjord-100: #d6e9f5;
-  --color-fjord-500: #1f6fa8;
-  --color-fjord-600: #185b8b;
-  --color-fjord-700: #134a71;
-  --color-fjord-900: #0b2a42;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Blåtur-palett: fjordblått, dyp natt og en varm solgul aksent */
+  --color-fjord-50: #f2f7fc;
+  --color-fjord-100: #e1edf9;
+  --color-fjord-200: #c3dbf2;
+  --color-fjord-300: #94bfe6;
+  --color-fjord-400: #5d9bd6;
+  --color-fjord-500: #3a7cc4;
+  --color-fjord-600: #2862a6;
+  --color-fjord-700: #224f86;
+  --color-fjord-800: #1f436f;
+  --color-fjord-900: #13294a;
+  --color-fjord-950: #0b1a33;
+  --color-sun-300: #ffd873;
+  --color-sun-400: #ffc53d;
+  --color-sun-500: #f5a70b;
+  --color-ink: #10223d;
 }
 
 :root { color-scheme: light; }
-body { @apply bg-fjord-50 text-slate-900; }
+html { -webkit-tap-highlight-color: transparent; }
+body {
+  @apply bg-fjord-50 font-sans text-ink;
+  background-image: radial-gradient(120% 60% at 50% -10%, #dbe9f8 0%, transparent 60%);
+  background-attachment: fixed;
+}
 
 @layer components {
-  .card { @apply rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-fjord-600 px-4 py-2.5 font-medium text-white hover:bg-fjord-700 disabled:opacity-50; }
-  .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fjord-700 ring-1 ring-fjord-100 hover:bg-fjord-50; }
-  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 focus:border-fjord-500 focus:outline-none; }
-  .label { @apply mb-1 block text-sm font-medium text-slate-600; }
-  .h1 { @apply text-2xl font-bold tracking-tight text-fjord-900; }
-  .h2 { @apply text-lg font-semibold text-fjord-900; }
+  .card { @apply rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,34,61,0.04),0_8px_24px_-12px_rgba(16,34,61,0.12)]; }
+  .card-link { @apply transition hover:-translate-y-0.5 hover:shadow-[0_1px_2px_rgba(16,34,61,0.06),0_14px_32px_-14px_rgba(16,34,61,0.25)]; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-fjord-600 px-4 py-3 font-semibold text-white shadow-sm shadow-fjord-900/20 transition hover:bg-fjord-700 active:scale-[0.98] disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-fjord-50 px-3 py-2 text-sm font-semibold text-fjord-700 transition hover:bg-fjord-100; }
+  .btn-icon { @apply grid h-8 w-8 place-items-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600; }
+  .input { @apply w-full rounded-2xl border-0 bg-fjord-50 px-4 py-3 text-ink ring-1 ring-fjord-100 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-fjord-400; }
+  .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .h1 { @apply font-display text-3xl font-bold tracking-tight text-ink; }
+  .h2 { @apply font-display text-lg font-semibold tracking-tight text-ink; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em]; }
   .muted { @apply text-sm text-slate-500; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
 }

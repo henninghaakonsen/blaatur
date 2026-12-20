@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { createAdminClient, getUser } from "@/lib/supabase/server";
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
+import { Mountains } from "@/components/ui";
 import { fmtDate } from "@/lib/util";
 
 const MESSAGES: Record<string, string> = {
@@ -32,13 +33,20 @@ async function setShareStrava(share: boolean) {
 
 export default function ProfilePage(props: PageProps<"/profil">) {
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-8">
-      <Link href="/" className="muted">← Alle turer</Link>
-      <h1 className="h1">Profil og varsler</h1>
-      <Suspense fallback={<div className="card h-40 animate-pulse" />}>
-        <Profile searchParams={props.searchParams} />
-      </Suspense>
-    </main>
+    <div className="min-h-full pb-12">
+      <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 to-fjord-800 pb-14 pt-[max(env(safe-area-inset-top),1.25rem)] text-white">
+        <Mountains className="absolute inset-x-0 bottom-0 h-16 w-full text-fjord-950" />
+        <div className="relative mx-auto max-w-xl px-4">
+          <Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-fjord-200 hover:text-white"><span aria-hidden>‹</span> Alle turer</Link>
+          <h1 className="mt-5 font-display text-3xl font-bold tracking-tight">Profil og varsler</h1>
+        </div>
+      </header>
+      <main className="relative mx-auto -mt-6 flex max-w-xl flex-col gap-4 px-4">
+        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+          <Profile searchParams={props.searchParams} />
+        </Suspense>
+      </main>
+    </div>
   );
 }
 
@@ -55,7 +63,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
 
   return (
     <>
-      {msg && <p className="rounded-xl bg-white p-3 text-sm ring-1 ring-fjord-100">{msg}</p>}
+      {msg && <p className="rounded-2xl bg-sun-300/50 px-4 py-3 text-sm font-medium text-fjord-950">{msg}</p>}
       <section className="card">
         <h2 className="h2 mb-3">Navn</h2>
         <form action={saveName} className="flex gap-2">
@@ -73,7 +81,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
           <>
             <p>✅ Koblet til siden {fmtDate(strava.connected_at)}. Nye økter dukker opp automatisk.</p>
             <p className="muted">Økter du har satt til «Bare meg» på Strava hentes ikke.</p>
-            <div className="rounded-xl bg-fjord-50 p-3">
+            <div className="rounded-2xl bg-fjord-50 p-4">
               {profile?.share_strava ? (
                 <form action={setShareStrava.bind(null, false)} className="flex items-center justify-between gap-3">
                   <span className="text-sm">✅ Du deler Strava-øktene dine med de som er med på samme tur.</span>

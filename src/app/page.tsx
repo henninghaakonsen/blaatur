@@ -1,21 +1,28 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getUser } from "@/lib/supabase/server";
+import { Empty, Mountains } from "@/components/ui";
 import { GoogleLogin } from "@/components/google-login";
 import { createTrip, joinTrip } from "./actions";
 import { daysUntil, fmtDate, safeNext } from "@/lib/util";
 
 export default function Home(props: PageProps<"/">) {
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-10">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-widest text-fjord-500">Blåtur</p>
-        <h1 className="h1 text-3xl">Hemmelig tur. Felles trening.</h1>
+    <div className="min-h-full pb-12">
+      <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 via-fjord-900 to-fjord-700 pb-16 pt-[max(env(safe-area-inset-top),2.5rem)] text-white">
+        <Mountains className="absolute inset-x-0 bottom-0 h-24 w-full text-fjord-950" />
+        <div className="absolute right-8 top-8 h-14 w-14 rounded-full bg-sun-400 opacity-90" aria-hidden />
+        <div className="relative mx-auto max-w-xl px-5">
+          <p className="eyebrow text-sun-300">Blåtur</p>
+          <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">Hemmelig tur.<br />Felles trening.</h1>
+        </div>
       </header>
-      <Suspense fallback={<div className="card animate-pulse h-40" />}>
-        <HomeContent searchParams={props.searchParams} />
-      </Suspense>
-    </main>
+      <main className="relative mx-auto -mt-8 flex max-w-xl flex-col gap-4 px-4">
+        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+          <HomeContent searchParams={props.searchParams} />
+        </Suspense>
+      </main>
+    </div>
   );
 }
 
@@ -28,7 +35,12 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
   if (!user) {
     return (
       <section className="card flex flex-col gap-4">
-        <p>Logg inn for å se turene du er med på, følge treningen til gjengen og få hint når arrangørene slipper dem.</p>
+        <ul className="flex flex-col gap-3 text-sm">
+          <li className="flex gap-3"><span className="text-xl">🤫</span><span><b>Arrangørene</b> legger plan, aktiviteter og pakkeliste. Ingen andre ser det.</span></li>
+          <li className="flex gap-3"><span className="text-xl">🔍</span><span><b>Hint</b> slippes litt etter litt, med varsel på mobilen.</span></li>
+          <li className="flex gap-3"><span className="text-xl">🏃</span><span><b>Treningen</b> fra Strava samles i en felles toppliste.</span></li>
+        </ul>
+        <p className="muted">Logg inn for å se turene du er med på, følge treningen til gjengen og få hint når arrangørene slipper dem.</p>
         {sp.feil && <p className="text-sm text-red-600">Innloggingen feilet. Prøv igjen.</p>}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />
       </section>
@@ -45,20 +57,22 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
   return (
     <>
       <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-3xl bg-white px-5 py-3 shadow-sm">
           <h2 className="h2">Turene dine</h2>
-          <Link href="/profil" className="btn-ghost">Profil og varsler</Link>
+          <Link href="/profil" className="btn-ghost">⚙️ Profil og varsler</Link>
         </div>
-        {trips.length === 0 && <p className="muted">Du er ikke med på noen tur ennå. Bli med via en kode, eller lag en ny.</p>}
+        {trips.length === 0 && <div className="card"><Empty icon="🧭">Du er ikke med på noen tur ennå. Bli med via en kode, eller lag en ny.</Empty></div>}
         {trips.map(({ role, trips: t }) => {
           const d = daysUntil(t.starts_on);
           return (
-            <Link key={t.id} href={`/tur/${t.id}`} className="card flex items-center justify-between hover:ring-fjord-500">
-              <div>
-                <p className="font-semibold">{t.name}</p>
-                <p className="muted">{fmtDate(t.starts_on)} til {fmtDate(t.ends_on)} · {role === "organizer" ? "Arrangør" : "Deltaker"}</p>
+            <Link key={t.id} href={`/tur/${t.id}`} className="card card-link flex items-center gap-4">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-2xl">🏔️</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-lg font-bold">{t.name}</p>
+                <p className="muted">{fmtDate(t.starts_on, { day: "numeric", month: "short" })} – {fmtDate(t.ends_on, { day: "numeric", month: "short", year: "numeric" })}</p>
+                <span className={`chip mt-1 ${role === "organizer" ? "bg-sun-300/50 text-fjord-950" : "bg-fjord-50 text-fjord-700"}`}>{role === "organizer" ? "Arrangør" : "Deltaker"}</span>
               </div>
-              {d >= 0 && <p className="text-right"><span className="block text-2xl font-bold text-fjord-600">{d}</span><span className="muted">dager</span></p>}
+              {d >= 0 && <p className="text-right"><span className="block font-display text-3xl font-bold text-fjord-600">{d}</span><span className="text-xs font-semibold text-slate-400">dager</span></p>}
             </Link>
           );
         })}
@@ -68,12 +82,15 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <h2 className="h2 mb-3">Bli med på en tur</h2>
         <form action={joinTrip} className="flex gap-2">
           <input name="code" required placeholder="Invitasjonskode" className="input" />
-          <button className="btn">Bli med</button>
+          <button className="btn shrink-0 whitespace-nowrap">Bli med</button>
         </form>
       </section>
 
-      <details className="card">
-        <summary className="h2 cursor-pointer">Arranger en ny tur</summary>
+      <details className="card group">
+        <summary className="flex cursor-pointer items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-sun-300/60 text-xl transition group-open:rotate-45">+</span>
+          <span className="h2">Arranger en ny tur</span>
+        </summary>
         <form action={createTrip} className="mt-4 grid gap-3">
           <div><label className="label">Navn</label><input name="name" required defaultValue="Blåtur 2027" className="input" /></div>
           <div className="grid grid-cols-2 gap-3">
@@ -87,7 +104,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       </details>
 
       <form action="/auth/logout" method="post" className="text-center">
-        <button className="muted underline">Logg ut ({user.email})</button>
+        <button className="text-sm font-medium text-slate-400 hover:text-fjord-700">Logg ut ({user.email})</button>
       </form>
     </>
   );

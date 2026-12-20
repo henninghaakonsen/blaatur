@@ -27,23 +27,30 @@ async function Plan({ params }: { params: PageProps<"/tur/[id]/plan">["params"] 
 
   return (
     <>
-      <p className="muted">🔒 Kun arrangører ser planen. Deltakerne får bare det dere publiserer som hint eller avslører i pakkelisten.</p>
+      <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950">
+        <span>🔒</span><span>Kun arrangører ser planen. Deltakerne får bare det dere publiserer som hint eller avslører i pakkelisten.</span>
+      </p>
       {allDays.map((day) => (
         <section key={day} className="card">
-          <h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2>
-          <ul className="mt-3 flex flex-col divide-y divide-slate-100">
+          <div className="mb-2 flex items-baseline gap-2">
+            <span className="eyebrow text-fjord-500">Dag {allDays.indexOf(day) + 1}</span>
+            <h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2>
+          </div>
+          <ul className="relative flex flex-col before:absolute before:bottom-4 before:left-[4.2rem] before:top-4 before:w-px before:bg-fjord-100">
             {(byDay.get(day) ?? []).map((it) => (
-              <li key={it.id} className="flex gap-3 py-2.5">
-                <span className="w-12 shrink-0 font-mono text-sm text-slate-500">{it.starts_at?.slice(0, 5) ?? ""}</span>
-                <div className="flex-1">
-                  <p className="font-medium">{it.title} <span className="muted font-normal">{KINDS[it.kind] ?? it.kind}</span></p>
+              <li key={it.id} className="relative flex gap-3 py-2.5">
+                <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-500">{it.starts_at?.slice(0, 5) ?? ""}</span>
+                <span className="relative z-10 mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white"><span className="h-2.5 w-2.5 rounded-full bg-fjord-500 ring-4 ring-fjord-100" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{it.title}</p>
+                  <p className="mt-1"><span className="chip bg-fjord-50 text-fjord-700">{KINDS[it.kind] ?? it.kind}</span></p>
                   {it.location && <p className="muted">📍 {it.location}</p>}
                   {it.description && <p className="mt-1 whitespace-pre-wrap text-sm">{it.description}</p>}
                 </div>
-                <form action={deletePlanItem.bind(null, it.id)}><button className="muted hover:text-red-600" aria-label="Slett">✕</button></form>
+                <form action={deletePlanItem.bind(null, it.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
               </li>
             ))}
-            {!(byDay.get(day) ?? []).length && <li className="muted py-2">Ingenting planlagt ennå.</li>}
+            {!(byDay.get(day) ?? []).length && <li className="muted py-2 pl-[5.2rem]">Ingenting planlagt ennå.</li>}
           </ul>
         </section>
       ))}

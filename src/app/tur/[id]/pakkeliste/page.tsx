@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getTripContext } from "@/lib/trip";
+import { Empty } from "@/components/ui";
 import { addPackingItem, deletePackingItem, togglePackingReveal } from "../actions";
 
 export default function PackingPage(props: PageProps<"/tur/[id]/pakkeliste">) {
@@ -20,26 +21,27 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
   return (
     <>
       {isOrganizer ? (
-        <p className="muted">Elementer med 👁️ er synlige for deltakerne. Resten ser bare arrangørene.</p>
+        <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950"><span>👁️</span><span>Trykk på merket for å avsløre eller skjule et element for deltakerne.</span></p>
       ) : (
-        <p className="muted">Dette har arrangørene avslørt så langt. Det kan komme mer!</p>
+        <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">Dette har arrangørene avslørt så langt. Det kan komme mer! 👀</p>
       )}
-      {groups.size === 0 && <div className="card muted">Ingenting her ennå.</div>}
+      {groups.size === 0 && <div className="card"><Empty icon="🎒">Ingenting her ennå.</Empty></div>}
       {[...groups.entries()].map(([cat, items]) => (
         <section key={cat} className="card">
           <h2 className="h2">{cat}</h2>
-          <ul className="mt-2 flex flex-col divide-y divide-slate-100">
+          <ul className="mt-2 flex flex-col divide-y divide-fjord-50">
             {items.map((it) => (
-              <li key={it.id} className="flex items-center gap-3 py-2">
-                <span className="flex-1">{it.item}</span>
+              <li key={it.id} className="flex items-center gap-3 py-2.5">
+                <span className="h-5 w-5 shrink-0 rounded-md ring-2 ring-fjord-200" aria-hidden />
+                <span className="flex-1 font-medium">{it.item}</span>
                 {isOrganizer && (
                   <>
                     <form action={togglePackingReveal.bind(null, it.id, !it.revealed)}>
-                      <button className={`rounded-full px-2.5 py-1 text-xs font-medium ${it.revealed ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                      <button className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
                         {it.revealed ? "👁️ Synlig" : "🔒 Skjult"}
                       </button>
                     </form>
-                    <form action={deletePackingItem.bind(null, it.id)}><button className="muted hover:text-red-600" aria-label="Slett">✕</button></form>
+                    <form action={deletePackingItem.bind(null, it.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
                   </>
                 )}
               </li>
