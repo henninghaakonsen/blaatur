@@ -70,6 +70,23 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
 | `STRAVA_SUBSCRIPTION_ID` | Fra webhook-registreringen |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |
 | `CRON_SECRET` | Tilfeldig streng, Vercel sender den til cron-ruta |
+| `DEMO_SECRET` | Valgfri. Hemmelig sti til demoen (minst 16 tegn). Uten den er demoen av i produksjon |
+
+## Demo (bare for utviklere)
+Demoen med oppdiktede data ligger ikke åpent. Sett `DEMO_SECRET` i Vercel til en lang, tilfeldig streng
+(minst 16 tegn, bare bokstaver, tall, `-` og `_`, f.eks. `openssl rand -hex 16`). Demoen ligger da på `https://<domene>/<DEMO_SECRET>`.
+`/demo` gir 404 i produksjon, og uten `DEMO_SECRET` er demoen av. Lokalt med `npm run dev` virker `/demo` som før.
+Siden har `noindex` og sender ingen referrer, så adressen lekker ikke via søkemotorer eller lenker.
+
+## Tester
+```sh
+npm test                    # enhetstester (raske, ingen database)
+npm run test:integration    # migreringer, RLS og roller mot Postgres i Docker (Testcontainers)
+```
+Integrasjonstestene starter en Postgres 16-container satt opp som Supabase (auth-skjema, roller, pgcrypto i `extensions`)
+og kjører alle migreringene i `supabase/migrations`. Har du ikke Docker, kan du peke på en tom database med
+`TEST_DATABASE_URL=postgres://…`. I GitHub Actions kjøres enhetstestene alltid, og integrasjonstestene når migreringer
+eller tester endres, på main og ved manuell kjøring.
 
 ## Lokalt
 ```sh

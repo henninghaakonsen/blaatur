@@ -1,10 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { demoAccess } from "@/lib/demo-access";
 
 // Fornyer Supabase-sesjonen på hver forespørsel og sender uinnloggede til forsiden.
 export async function proxy(request: NextRequest) {
-  // Demoen trenger verken innlogging eller Supabase, og skal virke før noe er satt opp.
-  if (request.nextUrl.pathname.startsWith("/demo") || !process.env.NEXT_PUBLIC_SUPABASE_URL) return NextResponse.next();
+  // Demoen ligger bak en hemmelig sti (DEMO_SECRET) og trenger verken innlogging eller Supabase.
+  const demo = demoAccess(request.nextUrl.pathname, process.env.DEMO_SECRET, process.env.NODE_ENV === "development");
+  if (demo.kind === "block") return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+  if (demo.kind === "rewrite") {
+    const res = NextResponse.rewrite(new URL(demo.to, request.url));
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    res.headers.set("Referrer-Policy", "no-referrer"); // den hemmelige stien skal ikke lekke til andre nettsteder
+    return res;
+  }
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return NextResponse.next();
   // Hvis Supabase ikke godtar redirect-adressen vi ba om, sender den brukeren til «Site URL» med
   // ?code=… i stedet for til /auth/callback. Send koden videre, så innloggingen fullføres likevel.
   const code = request.nextUrl.searchParams.get("code");

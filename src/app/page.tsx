@@ -39,8 +39,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     return (
       <section className="card flex flex-col gap-3">
-        <p>Innlogging er ikke satt opp ennå. Du kan likevel prøve hvordan appen fungerer:</p>
-        <Link href="/demo" className="btn">🧪 Åpne demoen</Link>
+        <p>Innlogging er ikke satt opp ennå.</p>
       </section>
     );
   }
@@ -58,7 +57,6 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         {sp.utlogget && <p className="rounded-2xl bg-fjord-50 px-4 py-3 text-sm font-medium text-fjord-800">Du er logget ut.</p>}
         {sp.feil && <LoginError reason={typeof sp.grunn === "string" ? sp.grunn : undefined} />}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />
-        <Link href="/demo" className="btn-ghost py-3">🧪 Prøv demoen uten å logge inn</Link>
       </section>
     );
   }
