@@ -23,7 +23,7 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
       {isOrganizer ? (
         <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950"><span>👁️</span><span>Trykk på merket for å avsløre eller skjule et element for deltakerne.</span></p>
       ) : (
-        <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">Dette har arrangørene avslørt så langt. Det kan komme mer! 👀</p>
+        <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Dette har arrangørene avslørt så langt. Det kan komme mer! 👀</p>
       )}
       {groups.size === 0 && <div className="card"><Empty icon="🎒">Ingenting her ennå.</Empty></div>}
       {[...groups.entries()].map(([cat, items]) => (
@@ -37,7 +37,7 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
                 {isOrganizer && (
                   <>
                     <form action={togglePackingReveal.bind(null, it.id, !it.revealed)}>
-                      <button className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                      <button className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                         {it.revealed ? "👁️ Synlig" : "🔒 Skjult"}
                       </button>
                     </form>

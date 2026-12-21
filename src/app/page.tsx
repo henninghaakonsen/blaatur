@@ -52,6 +52,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         {sp.feil && <p className="text-sm text-red-600">Innloggingen feilet. Prøv igjen.</p>}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />
         <Link href="/demo" className="btn-ghost py-3">🧪 Prøv demoen uten å logge inn</Link>
+        <Link href="/installer" className="text-center text-sm font-semibold text-fjord-600 underline">📲 Slik installerer du appen på mobilen</Link>
       </section>
     );
   }
@@ -68,7 +69,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between rounded-3xl bg-white px-5 py-3 shadow-sm">
           <h2 className="h2">Turene dine</h2>
-          <Link href="/profil" className="btn-ghost">⚙️ Profil og varsler</Link>
+          <div className="flex gap-2"><Link href="/installer" className="btn-ghost" aria-label="Installer appen">📲</Link><Link href="/profil" className="btn-ghost">⚙️ Profil og varsler</Link></div>
         </div>
         {trips.length === 0 && <div className="card"><Empty icon="🧭">Du er ikke med på noen tur ennå. Bli med via en kode, eller lag en ny.</Empty></div>}
         {trips.map(({ role, trips: t }) => {
@@ -81,7 +82,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
                 <p className="muted">{fmtDate(t.starts_on, { day: "numeric", month: "short" })} – {fmtDate(t.ends_on, { day: "numeric", month: "short", year: "numeric" })}</p>
                 <span className={`chip mt-1 ${role === "organizer" ? "bg-sun-300/50 text-fjord-950" : "bg-fjord-50 text-fjord-700"}`}>{role === "organizer" ? "Arrangør" : "Deltaker"}</span>
               </div>
-              {d >= 0 && <p className="text-right"><span className="block font-display text-3xl font-bold text-fjord-600">{d}</span><span className="text-xs font-semibold text-slate-400">dager</span></p>}
+              {d >= 0 && <p className="text-right"><span className="block font-display text-3xl font-bold text-fjord-600">{d}</span><span className="text-xs font-semibold text-slate-600">dager</span></p>}
             </Link>
           );
         })}
@@ -112,7 +113,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       </details>
 
       <form action="/auth/logout" method="post" className="text-center">
-        <button className="text-sm font-medium text-slate-400 hover:text-fjord-700">Logg ut ({user.email})</button>
+        <button className="text-sm font-medium text-slate-600 hover:text-fjord-700">Logg ut ({user.email})</button>
       </form>
     </>
   );

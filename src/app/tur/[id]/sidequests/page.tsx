@@ -20,7 +20,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
 
   return (
     <>
-      <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">Sidequests er utfordringer fram mot turen. Trening, ferdigheter eller noe helt annet.</p>
+      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen. Trening, ferdigheter eller noe helt annet.</p>
       {!(sqs ?? []).length && <div className="card"><Empty icon="🚩">{isOrganizer ? "Ingen sidequests ennå. Lag den første under." : "Arrangørene har ikke laget noen sidequests ennå."}</Empty></div>}
       {(sqs ?? []).map((sq) => {
         const ts = (tasks ?? []).filter((t) => t.sidequest_id === sq.id);
@@ -37,7 +37,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="chip bg-fjord-50 text-fjord-700">✓ {d.length}/{ts.length} oppgaver · {d.reduce((a, t) => a + t.points, 0)} poeng</span>
               {sq.show_distance_board && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">Trening</span>}
-              {!sq.published && <span className="chip bg-slate-100 text-slate-500">Skjult for deltakere</span>}
+              {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>
           </Link>
         );

@@ -31,7 +31,7 @@ export function TripNav({ id, isOrganizer }: { id: string; isOrganizer: boolean 
           const active = t.href === base ? path === base : path.startsWith(t.href);
           return (
             <li key={t.href} className="flex-1">
-              <Link href={t.href} className={`flex flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-[11px] font-semibold transition ${active ? "text-fjord-600" : "text-slate-400 hover:text-fjord-500"}`}>
+              <Link href={t.href} className={`flex flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-[11px] font-semibold transition ${active ? "text-fjord-600" : "text-slate-600 hover:text-fjord-700"}`}>
                 <span className={`grid h-7 w-12 place-items-center rounded-full transition ${active ? "bg-fjord-100" : ""}`}>
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8}>
                     {icons[t.icon]}

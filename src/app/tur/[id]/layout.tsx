@@ -26,7 +26,7 @@ async function Header({ params }: { params: LayoutProps<"/tur/[id]">["params"] }
         <div className="absolute right-6 top-24 h-12 w-12 rounded-full bg-sun-400 opacity-90" aria-hidden />
         <div className="relative mx-auto max-w-2xl px-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-fjord-200 hover:text-white">
+            <Link href="/" className="-ml-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-fjord-200 hover:text-white">
               <span aria-hidden>‹</span> Alle turer
             </Link>
             <span className={`chip ${isOrganizer ? "bg-sun-400 text-fjord-950" : "bg-white/15 text-white backdrop-blur"}`}>

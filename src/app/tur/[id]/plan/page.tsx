@@ -33,13 +33,13 @@ async function Plan({ params }: { params: PageProps<"/tur/[id]/plan">["params"] 
       {allDays.map((day) => (
         <section key={day} className="card">
           <div className="mb-2 flex items-baseline gap-2">
-            <span className="eyebrow text-fjord-500">Dag {allDays.indexOf(day) + 1}</span>
+            <span className="eyebrow text-fjord-700">Dag {allDays.indexOf(day) + 1}</span>
             <h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2>
           </div>
           <ul className="relative flex flex-col before:absolute before:bottom-4 before:left-[4.2rem] before:top-4 before:w-px before:bg-fjord-100">
             {(byDay.get(day) ?? []).map((it) => (
               <li key={it.id} className="relative flex gap-3 py-2.5">
-                <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-500">{it.starts_at?.slice(0, 5) ?? ""}</span>
+                <span className="w-11 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-slate-600">{it.starts_at?.slice(0, 5) ?? ""}</span>
                 <span className="relative z-10 mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white"><span className="h-2.5 w-2.5 rounded-full bg-fjord-500 ring-4 ring-fjord-100" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{it.title}</p>

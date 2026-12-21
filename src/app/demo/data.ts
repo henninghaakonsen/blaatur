@@ -4,7 +4,16 @@ import type { WorkoutCriteria } from "@/lib/task-rules";
 export type Role = "organizer" | "participant";
 export type Person = { id: string; name: string; role: Role };
 export type DemoWorkout = { id: string; userId: string; sport_type: string; name: string; distance_m: number; moving_time_s: number; started_at: string; source: "strava" | "manual" };
-export type DemoTask = { id: string; sidequestId: string; title: string; points: number; rule: "manual" | "workout"; criteria: WorkoutCriteria };
+export type Recurring = { times: number; per: "week" | "month"; source: "manual" | "workout" };
+export type DemoTask = {
+  id: string; sidequestId: string; title: string; points: number;
+  rule: "manual" | "workout" | "recurring"; criteria: WorkoutCriteria;
+  recurring?: Recurring;  // «gjør noe X ganger per uke/måned». Poeng gis per fullført periode.
+  prize?: string;         // fritekst-premie, f.eks. «Slipper oppvasken»
+  prizeShots?: number;    // premie: vinneren får dele ut så mange straffeshots
+};
+export type DemoShot = { id: string; to: string; from: string; reason: string; at: string; taken?: boolean };
+export type DemoNotification = { id: string; at: string; icon: string; text: string; by: string };
 export type DemoSidequest = { id: string; title: string; emoji: string; description: string; starts_on: string; ends_on: string; showDistance: boolean; published: boolean; weeklyGoalKm?: number };
 export type DemoState = {
   role: Role;
@@ -20,6 +29,11 @@ export type DemoState = {
   tasks: DemoTask[];
   manualDone: { taskId: string; userId: string }[];
   workouts: DemoWorkout[];
+  logs: { id: string; taskId: string; userId: string; at: string }[];  // avkrysninger for gjentakende oppgaver
+  awards: { id: string; taskId: string; userId: string; at: string }[];  // utdelte premier
+  shots: DemoShot[];
+  notifications: DemoNotification[];
+  seen: Record<string, string[]>;  // varsel-id-er hver person har sett
 };
 
 export type DemoPlanItem = {
@@ -122,7 +136,7 @@ export function initialState(): DemoState {
       { id: "s2", title: "Turferdigheter", emoji: "🪢", description: "Små ting som er greie å kunne på tur.", starts_on: dateOnly(-30), ends_on: "2027-09-15", showDistance: false, published: true },
     ],
     tasks: [
-      { id: "t1", sidequestId: "s1", title: "Løp 10 km på én tur", points: 3, rule: "workout", criteria: { sports: ["Run"], min_km: 10 } },
+      { id: "t1", sidequestId: "s1", title: "Løp 10 km på én tur", points: 3, rule: "workout", criteria: { sports: ["Run"], min_km: 10 }, prizeShots: 2 },
       { id: "t2", sidequestId: "s1", title: "Tre økter på én uke", points: 2, rule: "workout", criteria: { count: 3, window: "week" } },
       { id: "t3", sidequestId: "s1", title: "Sykle 100 km til sammen", points: 3, rule: "workout", criteria: { sports: ["Ride"], sum_km: 100 } },
       { id: "t4", sidequestId: "s1", title: "Gå en fjelltur på over 3 timer", points: 3, rule: "workout", criteria: { sports: ["Hike"], min_minutes: 180 } },
@@ -130,11 +144,29 @@ export function initialState(): DemoState {
       { id: "t6", sidequestId: "s2", title: "Lær deg å knyte pålestikk", points: 1, rule: "manual", criteria: {} },
       { id: "t7", sidequestId: "s2", title: "Tenn bål med bare én fyrstikk", points: 2, rule: "manual", criteria: {} },
       { id: "t8", sidequestId: "s2", title: "Lær et nytt kortspill", points: 1, rule: "manual", criteria: {} },
+      { id: "t9", sidequestId: "s1", title: "Tren tre ganger i uka", points: 1, rule: "recurring", criteria: {}, recurring: { times: 3, per: "week", source: "workout" }, prize: "Flest uker på rad vinner", prizeShots: 3 },
+      { id: "t10", sidequestId: "s2", title: "Kald dusj fire ganger i måneden", points: 2, rule: "recurring", criteria: {}, recurring: { times: 4, per: "month", source: "manual" } },
     ],
     manualDone: [
       { taskId: "t5", userId: "marte" }, { taskId: "t6", userId: "kari" }, { taskId: "t6", userId: "ida" },
       { taskId: "t7", userId: "sindre" }, { taskId: "t8", userId: "ola" },
     ],
     workouts: mockWorkouts(),
+    logs: [
+      { id: "l1", taskId: "t10", userId: "marte", at: iso(-6, 7) }, { id: "l2", taskId: "t10", userId: "marte", at: iso(-4, 7) },
+      { id: "l3", taskId: "t10", userId: "ola", at: iso(-2, 7) },
+    ],
+    awards: [{ id: "a1", taskId: "t1", userId: "marte", at: iso(-5, 20) }],
+    shots: [
+      { id: "x1", to: "jonas", from: "kari", reason: "Glemte å svare i gruppechatten", at: iso(-8, 21) },
+      { id: "x2", to: "ola", from: "marte", reason: "Premie: Marte vant «Løp 10 km»", at: iso(-4, 19) },
+      { id: "x3", to: "ida", from: "sindre", reason: "Gjettet Bergen. Igjen.", at: iso(-1, 18), taken: false },
+    ],
+    notifications: [
+      { id: "n1", at: iso(-5, 20), icon: "🏆", text: "Marte vant premien i «Løp 10 km på én tur» og får dele ut 2 straffeshots", by: "kari" },
+      { id: "n2", at: iso(-4, 19), icon: "🥃", text: "Marte ga Ola et straffeshot: Premie: Marte vant «Løp 10 km»", by: "marte" },
+      { id: "n3", at: iso(-1, 18), icon: "🥃", text: "Sindre ga Ida et straffeshot: Gjettet Bergen. Igjen.", by: "sindre" },
+    ],
+    seen: {},
   };
 }
