@@ -55,6 +55,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         </ul>
         <p className="muted">Logg inn for å se turene du er med på, samle poeng med gjengen og få hint når arrangørene slipper dem.</p>
         {sp.utlogget && <p className="rounded-2xl bg-fjord-50 px-4 py-3 text-sm font-medium text-fjord-800">Du er logget ut.</p>}
+        {sp.slettet && <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">Kontoen din og alle dataene dine er slettet.</p>}
         {sp.feil && <LoginError reason={typeof sp.grunn === "string" ? sp.grunn : undefined} />}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />
       </section>

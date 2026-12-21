@@ -54,11 +54,11 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="Hvor lenge vi lagrer">
-          <p>Vi lagrer opplysningene så lenge du har en konto. Sletter vi kontoen din, forsvinner profilen, øktene, Strava-koblingen og varslingsadressene sammen med den.</p>
+          <p>Vi lagrer opplysningene så lenge du har en konto. Når kontoen slettes, forsvinner profilen, medlemskapene, øktene, Strava-koblingen og varslingsadressene sammen med den.</p>
         </Section>
 
         <Section title="Innsyn og sletting">
-          <p>Du kan når som helst be om å få se hva vi har lagret om deg, få rettet noe, eller få slettet kontoen og alt som hører til. Send en e-post, så ordner vi det innen 30 dager.</p>
+          <p>Du kan selv slette kontoen og alt som hører til under <b>Profil → Slett kontoen min</b>. Er du eneste arrangør på en tur med andre, må du først gjøre noen andre til arrangør. Du kan også når som helst be om å få se hva vi har lagret om deg, få rettet noe, eller få slettet kontoen. Send en e-post, så ordner vi det innen 30 dager.</p>
           <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Blåtur: personvern")}`} className="btn mt-1 break-all">✉️ {CONTACT_EMAIL}</a>
           <p className="text-sm">Du kan også klage til <a href="https://www.datatilsynet.no" className="font-semibold text-fjord-700 underline underline-offset-2">Datatilsynet</a>.</p>
         </Section>

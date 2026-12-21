@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { deleteAccount, memberships } from "@/lib/account";
+import { confirmed, deletionBlockers, DELETE_CONFIRM_WORD } from "@/lib/account-rules";
 import { createAdminClient, getUser } from "@/lib/supabase/server";
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
@@ -17,6 +20,17 @@ const MESSAGES: Record<string, string> = {
   frakoblet: "Strava er koblet fra, og øktene derfra er slettet.",
   "ikke-satt-opp": "Strava-koblingen er ikke satt opp ennå. Si fra til arrangøren.",
 };
+
+async function removeAccount(f: FormData) {
+  "use server";
+  const { supabase, user } = await getUser();
+  if (!user) redirect("/");
+  if (!confirmed(f.get("confirm"))) redirect("/profil?slett=bekreft#slett");
+  const result = await deleteAccount(user.id);
+  if (!result.deleted) redirect("/profil?slett=arrangor#slett");
+  await supabase.auth.signOut();
+  redirect("/?slettet=1");
+}
 
 async function saveName(f: FormData) {
   "use server";
@@ -63,6 +77,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
     createAdminClient().from("strava_accounts").select("athlete_id, connected_at").eq("user_id", user.id).maybeSingle(),
   ]);
   const msg = typeof sp.strava === "string" ? MESSAGES[sp.strava] : null;
+  const blockers = deletionBlockers(await memberships(user.id));
 
   return (
     <>
@@ -123,6 +138,25 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
         <h2 className="h2">Konto</h2>
         <LogoutButton email={user.email} />
       </section>
+
+      <details id="slett" className="card group" open={typeof sp.slett === "string"}>
+        <summary className="cursor-pointer font-semibold text-red-700">Slett kontoen min</summary>
+        <div className="mt-3 flex flex-col gap-3 text-sm">
+          <p>Dette sletter profilen din, medlemskapene på turene, alle øktene dine, Strava-koblingen (vi trekker også tilbake tilgangen hos Strava), varslingsadressene og oppgavene du har klart. Turer du er alene på, slettes også. Det kan ikke angres.</p>
+          {blockers.length > 0 ? (
+            <p className="rounded-2xl bg-sun-300/50 px-4 py-3 font-medium text-fjord-950">
+              Du er eneste arrangør på {blockers.map((b) => b.trip_name).join(", ")}. Gjør noen andre til arrangør under Gjengen først, så kan du slette kontoen.
+            </p>
+          ) : (
+            <form action={removeAccount} className="flex flex-col gap-2">
+              <label className="label" htmlFor="confirm">Skriv {DELETE_CONFIRM_WORD} for å bekrefte</label>
+              <input id="confirm" name="confirm" required autoComplete="off" className="input" />
+              {sp.slett === "bekreft" && <p role="alert" className="font-medium text-red-700">Skriv {DELETE_CONFIRM_WORD} i feltet for å slette kontoen.</p>}
+              <button className="btn bg-red-600 hover:bg-red-700">Slett kontoen og alle dataene mine</button>
+            </form>
+          )}
+        </div>
+      </details>
       <InstallBanner />
     </>
   );
