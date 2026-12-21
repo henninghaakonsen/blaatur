@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { stillAuthorized, syncActivity } from "@/lib/strava";
+import { forgetStrava, stillAuthorized, syncActivity } from "@/lib/strava";
 import { sendPushToTrip } from "@/lib/push";
 import { km, sportLabel } from "@/lib/util";
 import { isActive, type Sidequest } from "@/lib/sidequests";
@@ -39,7 +39,7 @@ async function handle(event: StravaEvent) {
   // men spør Strava selv: frakobling sjekkes mot tokenet, sletting mot aktiviteten.
   if (event.object_type === "athlete") {
     if (event.updates?.authorized === "false" && !(await stillAuthorized(acc.user_id))) {
-      await admin.from("strava_accounts").delete().eq("user_id", acc.user_id);
+      await forgetStrava(acc.user_id);
     }
     return;
   }

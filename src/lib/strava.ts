@@ -105,8 +105,15 @@ export async function backfill(userId: string, after: Date) {
 }
 
 export async function deauthorize(userId: string) {
-  const admin = createAdminClient();
   const token = await getAccessToken(userId).catch(() => null);
   if (token) await fetch("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  await forgetStrava(userId);
+}
+
+/** Sletter Strava-koblingen og alle økter hentet fra Strava. Manuelle økter blir stående. */
+export async function forgetStrava(userId: string) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("workouts").delete().eq("user_id", userId).eq("source", "strava");
+  if (error) throw new Error(`Kunne ikke slette Strava-økter: ${error.message}`);
   await admin.from("strava_accounts").delete().eq("user_id", userId);
 }
