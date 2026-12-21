@@ -33,6 +33,9 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    - Supabase → Authentication → Sign In / Providers → Google: slå på, lim inn Client ID og Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL = `https://<domene>`,
      Redirect URLs: `https://<domene>/**` (og `http://localhost:3000/**` for lokal utvikling).
+   Logget noen inn før migreringene ble kjørt, mangler de profil. `0003_backfill_profiles.sql` lager manglende profiler.
+   Får du «Databasen er ikke satt opp ennå» når du oppretter en tur, mangler migreringene. Kjørte du dem nettopp,
+   last schema-cachen på nytt: SQL-editor → `notify pgrst, 'reload schema';`.
    Havner du på en side på `…supabase.co/auth/v1/authorize` med en JSON-feil, er Google-provideren ikke slått på
    («Unsupported provider») eller mangler Client ID/Secret.
 2. **Strava**: lag app på https://www.strava.com/settings/api. Authorization Callback Domain = domenet ditt.

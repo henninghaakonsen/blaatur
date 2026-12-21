@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { friendlyDbError } from "@/lib/db-errors";
 
 export default function JoinPage(props: PageProps<"/bli-med/[code]">) {
   return (
@@ -18,6 +19,16 @@ async function Join({ params }: { params: PageProps<"/bli-med/[code]">["params"]
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("join_trip", { p_code: decodeURIComponent(code) });
   if (!error && data) redirect(`/tur/${data}`);
+  if (error && !/ugyldig kode/.test(error.message)) {
+    console.error("join_trip feilet", error);
+    return (
+      <div className="card">
+        <h1 className="h2">Kunne ikke bli med</h1>
+        <p className="muted mt-2">{friendlyDbError(error)}</p>
+        <Link href="/" className="btn mt-4">Til forsiden</Link>
+      </div>
+    );
+  }
   return (
     <div className="card">
       <h1 className="h2">Fant ikke turen</h1>
