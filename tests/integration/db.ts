@@ -8,6 +8,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 const MIGRATIONS = join(__dirname, "../../supabase/migrations");
 
 // Det Supabase har fra før: roller, auth.users, auth.uid() og pgcrypto i skjemaet «extensions».
+// I Supabase-imaget finnes alt dette allerede, og stubben gjør ingenting.
 const SUPABASE_STUB = `
 do $$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -16,13 +17,20 @@ create schema if not exists extensions;
 create extension if not exists pgcrypto schema extensions;
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}');
-create or replace function auth.uid() returns uuid language sql stable as
-  $f$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
+do $$ begin
+  if to_regprocedure('auth.uid()') is null then
+    create function auth.uid() returns uuid language sql stable as
+      $f$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
+  end if;
+end $$;
 grant usage on schema auth, extensions, public to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
+
+/** Samme hovedversjon som Supabase-prosjektet (Postgres 15). */
+export const DEFAULT_IMAGE = "postgres:15-alpine";
 
 export type TestDb = { admin: Client; stop: () => Promise<void>; url: string };
 
@@ -46,14 +54,19 @@ export async function startTestDb(): Promise<TestDb> {
   let container: StartedPostgreSqlContainer | null = null;
   let url = process.env.TEST_DATABASE_URL;
   if (!url) {
-    container = await new PostgreSqlContainer("postgres:16-alpine").start();
+    // Vanlig Postgres 15 (samme hovedversjon som Supabase). Stubben under lager auth-skjema, roller og pgcrypto i
+    // skjemaet extensions slik Supabase gjør. For å teste mot Supabase sitt eget image (ca. 3 GB): start
+    // supabase/postgres selv og pek TEST_DATABASE_URL dit.
+    const image = process.env.TEST_PG_IMAGE ?? DEFAULT_IMAGE;
+    container = await new PostgreSqlContainer(image).withUsername("postgres").withPassword("postgres").withDatabase("postgres").start();
     url = container.getConnectionUri();
   }
   const admin = new Client({ connectionString: url });
   await admin.connect();
-  // Som på Supabase: extensions ligger i søkestien for vanlige økter, men ikke i funksjoner med egen search_path.
-  await admin.query(`alter database ${admin.database} set search_path = "$user", public, extensions`);
-  await admin.query("set search_path = \"$user\", public, extensions");
+  // Som når Supabase CLI kjører migreringer: søkestien er "$user", public. pgcrypto og andre utvidelser ligger
+  // i skjemaet extensions og er IKKE synlige uten skjemanavn. En migrering som bruker f.eks. gen_random_bytes
+  // uten «extensions.» feiler derfor her, akkurat som i Supabase.
+  await admin.query('set search_path = "$user", public');
   await admin.query(SUPABASE_STUB);
   await runMigrations(admin);
   return {
