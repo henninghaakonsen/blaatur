@@ -17,7 +17,7 @@ export default function Home(props: PageProps<"/">) {
         <div className="absolute right-8 top-8 h-14 w-14 rounded-full bg-sun-400 opacity-90" aria-hidden />
         <div className="relative mx-auto max-w-xl px-5">
           <p className="eyebrow text-sun-300">Blåtur</p>
-          <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">Hemmelig tur.<br />Felles trening.</h1>
+          <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">Hemmelig tur.<br />Felles utfordringer.</h1>
         </div>
       </header>
       <main className="relative mx-auto -mt-8 flex max-w-xl flex-col gap-4 px-4">
@@ -52,9 +52,9 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <ul className="flex flex-col gap-3 text-sm">
           <li className="flex gap-3"><span className="text-xl">🤫</span><span><b>Arrangørene</b> legger plan, aktiviteter og pakkeliste. Ingen andre ser det.</span></li>
           <li className="flex gap-3"><span className="text-xl">🔍</span><span><b>Hint</b> slippes litt etter litt, med varsel på mobilen.</span></li>
-          <li className="flex gap-3"><span className="text-xl">🏃</span><span><b>Treningen</b> fra Strava samles i en felles toppliste.</span></li>
+          <li className="flex gap-3"><span className="text-xl">🚩</span><span><b>Sidequests</b> med oppgaver og poeng fram mot turen. Treningsøkter fra Strava kan løse dem automatisk.</span></li>
         </ul>
-        <p className="muted">Logg inn for å se turene du er med på, følge treningen til gjengen og få hint når arrangørene slipper dem.</p>
+        <p className="muted">Logg inn for å se turene du er med på, samle poeng med gjengen og få hint når arrangørene slipper dem.</p>
         {sp.utlogget && <p className="rounded-2xl bg-fjord-50 px-4 py-3 text-sm font-medium text-fjord-800">Du er logget ut.</p>}
         {sp.feil && <LoginError reason={typeof sp.grunn === "string" ? sp.grunn : undefined} />}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />

@@ -100,13 +100,13 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
           </>
         ) : (
           <>
-            <p>Koble til Strava, så kommer øktene dine automatisk inn i treningsoversikten for turene du er med på.</p>
+            <p>Koble til Strava, så løser øktene dine treningsoppgavene i sidequestene automatisk.</p>
             <a href="/api/strava/connect" aria-label="Connect with Strava" className="self-start">
               {/* Offisiell knapp fra Strava (developers.strava.com/guidelines), 48 px høy, ikke endret. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" height={48} className="h-12 w-auto" />
             </a>
-            <p className="muted">Du kan også registrere økter manuelt under Trening.</p>
+            <p className="muted">Du kan også registrere økter manuelt i en sidequest med treningsoppgaver.</p>
           </>
         )}
       </section>

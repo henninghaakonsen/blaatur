@@ -33,7 +33,8 @@ export async function GET(request: NextRequest) {
   // Hent historikk fra den tidligste treningsstarten på turene brukeren er med på.
   after(async () => {
     const { data: m } = await admin.from("trip_members").select("trip_id").eq("user_id", user.id);
-    const { data: sqs } = await admin.from("sidequests").select("starts_on").eq("show_distance_board", true)
+    // Alle sidequests på turene, ikke bare de med treningsoppgaver: oppgaver kan legges til senere.
+    const { data: sqs } = await admin.from("sidequests").select("starts_on")
       .in("trip_id", (m ?? []).map((r) => r.trip_id));
     const dates = (sqs ?? []).map((r) => r.starts_on as string).sort();
     const from = dates[0] ? new Date(dates[0]) : new Date(Date.now() - 30 * 86_400_000);

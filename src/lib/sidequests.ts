@@ -2,11 +2,21 @@ import type { WorkoutCriteria } from "@/lib/task-rules";
 
 export type Sidequest = {
   id: string; trip_id: string; title: string; description: string | null; emoji: string;
-  starts_on: string; ends_on: string | null; show_distance_board: boolean;
+  starts_on: string; ends_on: string | null;
+  /** Utgått: trening er nå en oppgavetype. Brukes bare som reserve for gamle sidequests uten treningsoppgaver. */
+  show_distance_board: boolean;
+  /** Utgått (weekly_goal_km). Ligger igjen i databasen, men vises ikke. */
   config: { weekly_goal_km?: number }; published: boolean; sort: number;
 };
 export type Task = { id: string; sidequest_id: string; title: string; description: string | null; points: number; rule: "manual" | "workout"; criteria: WorkoutCriteria; sort: number };
 export type Completion = { task_id: string; user_id: string; source: "manual" | "workout" };
+
+/**
+ * Trening er én av flere måter å løse en oppgave på. En sidequest viser treningsdelen (km-liste, økter,
+ * registrering) når minst én oppgave løses fra treningsøkter. Gamle sidequests med show_distance_board beholder den.
+ */
+export const usesWorkouts = (sq: Pick<Sidequest, "show_distance_board">, tasks: Pick<Task, "rule">[]) =>
+  tasks.some((t) => t.rule === "workout") || sq.show_distance_board;
 
 /** Siste dag sidequesten gjelder: egen sluttdato, ellers dagen før turen. */
 export const sidequestEnd = (sq: Pick<Sidequest, "ends_on">, tripStartsOn: string) => {

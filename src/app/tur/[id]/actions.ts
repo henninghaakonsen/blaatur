@@ -114,12 +114,10 @@ export async function removeMember(tripId: string, userId: string) {
 // ---- Sidequests (RLS: arrangører lager og endrer) ----
 export async function createSidequest(tripId: string, f: FormData) {
   const { supabase } = await db();
-  const goal = str(f, "weekly_goal_km");
   const { data, error } = await supabase.from("sidequests").insert({
     trip_id: tripId, title: str(f, "title"), description: str(f, "description"), emoji: str(f, "emoji") ?? "⭐",
     starts_on: str(f, "starts_on") ?? new Date().toISOString().slice(0, 10), ends_on: str(f, "ends_on"),
-    show_distance_board: f.get("show_distance_board") === "on", published: f.get("published") === "on",
-    config: goal ? { weekly_goal_km: Number(goal.replace(",", ".")) } : {},
+    published: f.get("published") === "on",
   }).select("id").single();
   if (error) throw new Error(error.message);
   redirect(`/tur/${tripId}/sidequests/${data.id}`);
