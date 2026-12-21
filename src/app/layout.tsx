@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
 import { RegisterServiceWorker } from "@/components/register-sw";
-import { InstallBanner } from "@/components/install-guide";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -22,7 +21,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <RegisterServiceWorker />
         {children}
-        <InstallBanner />
       </body>
     </html>
   );

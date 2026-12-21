@@ -5,6 +5,8 @@ import { createAdminClient, getUser } from "@/lib/supabase/server";
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
 import { Mountains } from "@/components/ui";
+import { LogoutButton } from "@/components/logout-button";
+import { InstallBanner } from "@/components/install-guide";
 import { fmtDate } from "@/lib/util";
 
 const MESSAGES: Record<string, string> = {
@@ -33,7 +35,7 @@ async function setShareStrava(share: boolean) {
 
 export default function ProfilePage(props: PageProps<"/profil">) {
   return (
-    <div className="min-h-full pb-12">
+    <div className="min-h-full pb-28">
       <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 to-fjord-800 pb-14 pt-[max(env(safe-area-inset-top),1.25rem)] text-white">
         <Mountains className="absolute inset-x-0 bottom-0 h-16 w-full text-fjord-950" />
         <div className="relative mx-auto max-w-xl px-4">
@@ -115,6 +117,12 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
         <PushToggle />
         <Link href="/installer" className="text-sm font-semibold text-fjord-600 underline">📲 Slik installerer du appen og slår på varsler</Link>
       </section>
+
+      <section className="card flex flex-col gap-3">
+        <h2 className="h2">Konto</h2>
+        <LogoutButton email={user.email} />
+      </section>
+      <InstallBanner />
     </>
   );
 }

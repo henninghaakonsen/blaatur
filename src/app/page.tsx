@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import { getUser } from "@/lib/supabase/server";
 import { Empty, Mountains } from "@/components/ui";
 import { GoogleLogin } from "@/components/google-login";
+import { LogoutButton } from "@/components/logout-button";
+import { InstallBanner } from "@/components/install-guide";
 import { createTrip, joinTrip } from "./actions";
 import { daysUntil, fmtDate, safeNext } from "@/lib/util";
 
 export default function Home(props: PageProps<"/">) {
   return (
-    <div className="min-h-full pb-12">
+    <div className="min-h-full pb-28">
       <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 via-fjord-900 to-fjord-700 pb-16 pt-[max(env(safe-area-inset-top),2.5rem)] text-white">
         <Mountains className="absolute inset-x-0 bottom-0 h-24 w-full text-fjord-950" />
         <div className="absolute right-8 top-8 h-14 w-14 rounded-full bg-sun-400 opacity-90" aria-hidden />
@@ -52,10 +54,10 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
           <li className="flex gap-3"><span className="text-xl">🏃</span><span><b>Treningen</b> fra Strava samles i en felles toppliste.</span></li>
         </ul>
         <p className="muted">Logg inn for å se turene du er med på, følge treningen til gjengen og få hint når arrangørene slipper dem.</p>
-        {sp.feil && <p className="text-sm text-red-600">Innloggingen feilet. Prøv igjen.</p>}
+        {sp.utlogget && <p className="rounded-2xl bg-fjord-50 px-4 py-3 text-sm font-medium text-fjord-800">Du er logget ut.</p>}
+        {sp.feil && <LoginError reason={typeof sp.grunn === "string" ? sp.grunn : undefined} />}
         <GoogleLogin next={safeNext(typeof sp.next === "string" ? sp.next : "/")} />
         <Link href="/demo" className="btn-ghost py-3">🧪 Prøv demoen uten å logge inn</Link>
-        <Link href="/installer" className="text-center text-sm font-semibold text-fjord-600 underline">📲 Slik installerer du appen på mobilen</Link>
       </section>
     );
   }
@@ -115,9 +117,24 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         </form>
       </details>
 
-      <form action="/auth/logout" method="post" className="text-center">
-        <button className="text-sm font-medium text-slate-600 hover:text-fjord-700">Logg ut ({user.email})</button>
-      </form>
+      <section className="card">
+        <LogoutButton email={user.email} />
+      </section>
+      <InstallBanner />
     </>
+  );
+}
+
+const LOGIN_ERRORS: Record<string, string> = {
+  avbrutt: "Innloggingen ble avbrutt. Prøv igjen når du er klar.",
+  "annen-nettleser": "Innloggingen ble fullført i en annen nettleser eller app enn den du startet i. Åpne Blåtur i Safari eller Chrome (ikke inne i Messenger, Snapchat o.l.) og prøv igjen derfra.",
+  leverandor: "Google avviste innloggingen. Prøv igjen, eller åpne siden i Safari eller Chrome.",
+};
+
+function LoginError({ reason }: { reason?: string }) {
+  return (
+    <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+      {(reason && LOGIN_ERRORS[reason]) ?? "Innloggingen feilet. Prøv igjen."}
+    </p>
   );
 }

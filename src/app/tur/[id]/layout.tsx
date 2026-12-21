@@ -4,6 +4,7 @@ import { getTripContext } from "@/lib/trip";
 import { fmtDate } from "@/lib/util";
 import { Mountains } from "@/components/ui";
 import { TripNav } from "./trip-nav";
+import { InstallBanner } from "@/components/install-guide";
 
 export default function TripLayout(props: LayoutProps<"/tur/[id]">) {
   return (
@@ -12,6 +13,7 @@ export default function TripLayout(props: LayoutProps<"/tur/[id]">) {
         <Header params={props.params} />
       </Suspense>
       <main className="relative mx-auto -mt-6 flex max-w-2xl flex-col gap-4 px-4">{props.children}</main>
+      <InstallBanner />
     </div>
   );
 }

@@ -5,6 +5,15 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function proxy(request: NextRequest) {
   // Demoen trenger verken innlogging eller Supabase, og skal virke før noe er satt opp.
   if (request.nextUrl.pathname.startsWith("/demo") || !process.env.NEXT_PUBLIC_SUPABASE_URL) return NextResponse.next();
+  // Hvis Supabase ikke godtar redirect-adressen vi ba om, sender den brukeren til «Site URL» med
+  // ?code=… i stedet for til /auth/callback. Send koden videre, så innloggingen fullføres likevel.
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && request.nextUrl.pathname !== "/auth/callback") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    url.search = `?code=${encodeURIComponent(code)}`;
+    return NextResponse.redirect(url);
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
