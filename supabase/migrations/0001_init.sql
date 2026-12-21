@@ -4,10 +4,13 @@
 
 create extension if not exists pgcrypto;
 
-create type trip_role as enum ('organizer', 'participant');
+do $$ begin
+  create type trip_role as enum ('organizer', 'participant');
+exception when duplicate_object then null;
+end $$;
 
 -- Profiler ---------------------------------------------------------------
-create table profiles (
+create table if not exists profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null default '',
   avatar_url text,
@@ -30,11 +33,11 @@ begin
   return new;
 end $$;
 
-create trigger on_auth_user_created after insert on auth.users
+create or replace trigger on_auth_user_created after insert on auth.users
   for each row execute function handle_new_user();
 
 -- Turer og medlemmer -----------------------------------------------------
-create table trips (
+create table if not exists trips (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   starts_on date not null,
@@ -46,17 +49,17 @@ create table trips (
   check (ends_on >= starts_on)
 );
 
-create table trip_members (
+create table if not exists trip_members (
   trip_id uuid not null references trips (id) on delete cascade,
   user_id uuid not null references profiles (id) on delete cascade,
   role trip_role not null default 'participant',
   joined_at timestamptz not null default now(),
   primary key (trip_id, user_id)
 );
-create index on trip_members (user_id);
+create index if not exists trip_members_user_id_idx on trip_members (user_id);
 
 -- Invitasjonskoder ligger i egen tabell så deltakere ikke ser arrangør-koden.
-create table trip_invites (
+create table if not exists trip_invites (
   code text primary key default encode(gen_random_bytes(6), 'hex'),
   trip_id uuid not null references trips (id) on delete cascade,
   role trip_role not null,
@@ -84,7 +87,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Hemmelig innhold (kun arrangører) --------------------------------------
-create table plan_items (
+create table if not exists plan_items (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references trips (id) on delete cascade,
   day date not null,
@@ -96,9 +99,9 @@ create table plan_items (
   created_by uuid references profiles (id) default auth.uid(),
   created_at timestamptz not null default now()
 );
-create index on plan_items (trip_id, day, starts_at);
+create index if not exists plan_items_trip_id_day_starts_at_idx on plan_items (trip_id, day, starts_at);
 
-create table packing_items (
+create table if not exists packing_items (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references trips (id) on delete cascade,
   item text not null,
@@ -106,9 +109,9 @@ create table packing_items (
   revealed boolean not null default false, -- true = synlig for deltakere
   created_at timestamptz not null default now()
 );
-create index on packing_items (trip_id);
+create index if not exists packing_items_trip_id_idx on packing_items (trip_id);
 
-create table hints (
+create table if not exists hints (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references trips (id) on delete cascade,
   body text not null,
@@ -117,10 +120,10 @@ create table hints (
   created_by uuid references profiles (id) default auth.uid(),
   created_at timestamptz not null default now()
 );
-create index on hints (trip_id, publish_at);
+create index if not exists hints_trip_id_publish_at_idx on hints (trip_id, publish_at);
 
 -- Trening ----------------------------------------------------------------
-create table workouts (
+create table if not exists workouts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references profiles (id) on delete cascade,
   source text not null check (source in ('strava', 'manual')),
@@ -133,10 +136,10 @@ create table workouts (
   started_at timestamptz not null,
   created_at timestamptz not null default now()
 );
-create index on workouts (user_id, started_at desc);
+create index if not exists workouts_user_id_started_at_idx on workouts (user_id, started_at desc);
 
 -- Strava-tokens: ingen RLS-policyer => kun service role (server) kan lese/skrive.
-create table strava_accounts (
+create table if not exists strava_accounts (
   user_id uuid primary key references profiles (id) on delete cascade,
   athlete_id bigint not null unique,
   access_token text not null,
@@ -145,7 +148,7 @@ create table strava_accounts (
   connected_at timestamptz not null default now()
 );
 
-create table push_subscriptions (
+create table if not exists push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references profiles (id) on delete cascade,
   endpoint text not null unique,
@@ -166,31 +169,45 @@ alter table workouts enable row level security;
 alter table strava_accounts enable row level security;
 alter table push_subscriptions enable row level security;
 
+drop policy if exists "profiler: se deg selv og turkamerater" on profiles;
 create policy "profiler: se deg selv og turkamerater" on profiles for select using (shares_trip_with(id));
+drop policy if exists "profiler: oppdater egen" on profiles;
 create policy "profiler: oppdater egen" on profiles for update using (id = auth.uid());
 
+drop policy if exists "turer: medlemmer ser" on trips;
 create policy "turer: medlemmer ser" on trips for select using (is_trip_member(id));
+drop policy if exists "turer: arrangører endrer" on trips;
 create policy "turer: arrangører endrer" on trips for update using (is_trip_organizer(id));
+drop policy if exists "turer: arrangører sletter" on trips;
 create policy "turer: arrangører sletter" on trips for delete using (is_trip_organizer(id));
 
+drop policy if exists "medlemmer: medlemmer ser hverandre" on trip_members;
 create policy "medlemmer: medlemmer ser hverandre" on trip_members for select using (is_trip_member(trip_id));
+drop policy if exists "medlemmer: arrangører endrer roller" on trip_members;
 create policy "medlemmer: arrangører endrer roller" on trip_members for update using (is_trip_organizer(trip_id));
+drop policy if exists "medlemmer: arrangører fjerner, eller forlat selv" on trip_members;
 create policy "medlemmer: arrangører fjerner, eller forlat selv" on trip_members for delete
   using (is_trip_organizer(trip_id) or user_id = auth.uid());
 
+drop policy if exists "invitasjoner: kun arrangører" on trip_invites;
 create policy "invitasjoner: kun arrangører" on trip_invites for all
   using (is_trip_organizer(trip_id)) with check (is_trip_organizer(trip_id));
 
+drop policy if exists "plan: kun arrangører" on plan_items;
 create policy "plan: kun arrangører" on plan_items for all
   using (is_trip_organizer(trip_id)) with check (is_trip_organizer(trip_id));
 
+drop policy if exists "pakkeliste: arrangører alt" on packing_items;
 create policy "pakkeliste: arrangører alt" on packing_items for all
   using (is_trip_organizer(trip_id)) with check (is_trip_organizer(trip_id));
+drop policy if exists "pakkeliste: deltakere ser avslørte" on packing_items;
 create policy "pakkeliste: deltakere ser avslørte" on packing_items for select
   using (revealed and is_trip_member(trip_id));
 
+drop policy if exists "hint: arrangører alt" on hints;
 create policy "hint: arrangører alt" on hints for all
   using (is_trip_organizer(trip_id)) with check (is_trip_organizer(trip_id));
+drop policy if exists "hint: deltakere ser publiserte" on hints;
 create policy "hint: deltakere ser publiserte" on hints for select
   using (publish_at <= now() and is_trip_member(trip_id));
 
@@ -200,14 +217,19 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Manuelle økter deles med turkamerater. Strava-økter bare hvis eieren har samtykket.
+drop policy if exists "økter: se egne og turkameraters" on workouts;
 create policy "økter: se egne og turkameraters" on workouts for select
   using (user_id = auth.uid() or (shares_trip_with(user_id) and (source = 'manual' or shares_strava(user_id))));
+drop policy if exists "økter: legg inn egne manuelle" on workouts;
 create policy "økter: legg inn egne manuelle" on workouts for insert
   with check (user_id = auth.uid() and source = 'manual');
+drop policy if exists "økter: endre egne manuelle" on workouts;
 create policy "økter: endre egne manuelle" on workouts for update
   using (user_id = auth.uid() and source = 'manual');
+drop policy if exists "økter: slett egne" on workouts;
 create policy "økter: slett egne" on workouts for delete using (user_id = auth.uid());
 
+drop policy if exists "push: egne abonnement" on push_subscriptions;
 create policy "push: egne abonnement" on push_subscriptions for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
@@ -267,4 +289,5 @@ language sql stable security invoker set search_path = public as $$
   order by 4 desc, 5 desc;
 $$;
 
-grant execute on function create_trip, join_trip, rotate_invite, trip_leaderboard to authenticated;
+grant execute on function create_trip(text, date, date, date), join_trip(text), rotate_invite(uuid, trip_role),
+  trip_leaderboard(uuid, timestamptz) to authenticated;
