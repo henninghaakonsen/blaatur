@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getTripContext } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
-import { describeCriteria } from "@/lib/task-rules";
+import { describeCriteria, repeatsWeekly } from "@/lib/task-rules";
 import { boardTotal, boardValue, sidequestEnd, sortBoard, usesWorkouts, type BoardMetric, type Sidequest, type Task } from "@/lib/sidequests";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
 import { Avatar, Empty, SectionTitle, SPORT_EMOJI } from "@/components/ui";
@@ -19,7 +19,7 @@ export default function SidequestPage(props: P) {
 type Row = { user_id: string; display_name: string; avatar_url: string | null; distance_m: number; moving_time_s: number; workouts: number };
 type PointsRow = { user_id: string; display_name: string; avatar_url: string | null; points: number; tasks_done: number };
 type Workout = { id: string; user_id: string; source: string; strava_id: number | null; sport_type: string; name: string; distance_m: number; moving_time_s: number; started_at: string; profiles: { display_name: string } };
-type Done = { task_id: string; user_id: string; source: string; profiles: { display_name: string; avatar_url: string | null } };
+type Done = { task_id: string; user_id: string; source: string; periods: number; profiles: { display_name: string; avatar_url: string | null } };
 
 function mondayThisWeek() {
   const oslo = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Oslo" }));
@@ -38,7 +38,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
   const { data: tasks } = await supabase.from("sidequest_tasks").select("*").eq("sidequest_id", sid).order("sort").order("created_at").returns<Task[]>();
   const taskIds = (tasks ?? []).map((t) => t.id);
   const [{ data: done }, { data: points }] = await Promise.all([
-    supabase.from("task_completions").select("task_id, user_id, source, profiles(display_name, avatar_url)").in("task_id", taskIds).returns<Done[]>(),
+    supabase.from("task_completions").select("task_id, user_id, source, periods, profiles(display_name, avatar_url)").in("task_id", taskIds).returns<Done[]>(),
     supabase.rpc("sidequest_points", { p_sidequest: sid }) as unknown as Promise<{ data: PointsRow[] | null }>,
   ]);
   const until = sidequestEnd(sq, trip.starts_on);
@@ -83,6 +83,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                   <p className={`font-semibold ${mine ? "text-emerald-900" : ""}`}>{t.title}</p>
                   {t.description && <p className="text-sm text-slate-700">{t.description}</p>}
                   <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : "Kryss av selv når du har gjort det"}</p>
+                  {mine && repeatsWeekly(t.criteria) && <p className="text-xs font-semibold text-emerald-800">Klart {mine.periods} {mine.periods === 1 ? "uke" : "uker"} · {mine.periods * t.points}p</p>}
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
@@ -123,6 +124,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <div><label className="label">Km til sammen</label><input name="sum_km" inputMode="decimal" className="input bg-white" /></div>
                 <div><label className="label">Minutter til sammen</label><input name="sum_minutes" inputMode="numeric" className="input bg-white" /></div>
               </div>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="repeat" className="mt-1" /> <span>Poeng for hver uke målet nås <span className="block text-xs text-slate-600">Gjelder når perioden er «Innenfor én uke». Ukene går fra mandag til søndag.</span></span></label>
               </div>
               <button className="btn">Legg til oppgave</button>
             </form>

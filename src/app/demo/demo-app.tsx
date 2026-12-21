@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Empty, Mountains, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { PoweredByStrava } from "@/components/strava";
-import { criteriaMet, describeCriteria, type WorkoutCriteria } from "@/lib/task-rules";
+import { criteriaMet, criteriaPeriods, describeCriteria, repeatsWeekly, type WorkoutCriteria } from "@/lib/task-rules";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { initialState, ME, type DemoNotification, type DemoPlanItem, type DemoSidequest, type DemoState, type DemoTask, type DemoWorkout, type Role } from "./data";
 import { directionsUrl, embedMapUrl, KINDS, parseCoords, revealLabel, REVEAL_OPTIONS } from "@/lib/plan";
@@ -229,6 +229,7 @@ function taskDone(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest) 
 /** Poeng for én oppgave. Gjentakende oppgaver gir poeng for hver fullførte periode. */
 function taskPoints(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest) {
   if (t.rule === "recurring" && t.recurring) return recurringProgress(s, t, userId, sq).fulfilled * t.points;
+  if (t.rule === "workout" && repeatsWeekly(t.criteria)) return criteriaPeriods(t.criteria, s.workouts.filter((w) => w.userId === userId), sq.starts_on, sq.ends_on) * t.points;
   return taskDone(s, t, userId, sq) ? t.points : 0;
 }
 function taskMax(t: DemoTask, sq: DemoSidequest) {
@@ -648,7 +649,7 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
       const sport = String(f.get("sport") ?? "");
       const base = { sports: sport ? [sport] : [], min_km: n("min_km"), min_minutes: n("min_minutes") };
       const criteria: WorkoutCriteria = rule === "workout"
-        ? { ...base, count: n("count"), sum_km: n("sum_km"), sum_minutes: n("sum_minutes"), window: f.get("window") === "week" ? "week" : "total" }
+        ? { ...base, count: n("count"), sum_km: n("sum_km"), sum_minutes: n("sum_minutes"), window: f.get("window") === "week" ? "week" : "total", repeat: f.get("window") === "week" && f.get("repeat") === "on" }
         : rule === "recurring" && source === "workout" ? base : {};
       save({
         id: initial?.id ?? uid(), sidequestId, title: String(f.get("title")).trim(), points: n("points") ?? 0, rule, criteria,
@@ -688,6 +689,7 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
             <label className="block"><span className="label">Antall økter</span><input name="count" inputMode="numeric" placeholder="1" defaultValue={c.count ?? ""} className="input bg-white" /></label>
             <label className="block"><span className="label">Km til sammen</span><input name="sum_km" inputMode="decimal" defaultValue={c.sum_km ?? ""} className="input bg-white" /></label>
             <label className="block"><span className="label">Minutter til sammen</span><input name="sum_minutes" inputMode="numeric" defaultValue={c.sum_minutes ?? ""} className="input bg-white" /></label>
+            <label className="col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" name="repeat" defaultChecked={!!c.repeat} className="mt-1" /> <span>Poeng for hver uke målet nås <span className="block text-xs text-slate-600">Gjelder når perioden er «Innenfor én uke». Ukene går fra mandag til søndag.</span></span></label>
           </>}
         </div>
       )}

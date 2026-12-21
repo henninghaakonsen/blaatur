@@ -10,7 +10,12 @@ export type WorkoutCriteria = {
   sum_km?: number;
   sum_minutes?: number;
   window?: "total" | "week";
+  /** Med window = "week": poeng for hver uke målet nås, ikke bare én gang. */
+  repeat?: boolean;
 };
+
+/** Ukemål gir poeng per uke; alle andre oppgaver én gang. */
+export const repeatsWeekly = (c: WorkoutCriteria) => !!c.repeat && c.window === "week";
 
 export type SimpleWorkout = { sport_type: string; distance_m: number; moving_time_s: number; started_at: string; source?: string };
 
@@ -26,7 +31,8 @@ export function describeCriteria(c: WorkoutCriteria) {
   if (c.min_km) each.push(`minst ${c.min_km} km`);
   if (c.min_minutes) each.push(`minst ${c.min_minutes} min`);
   if (each.length) parts.push(`${count > 1 || c.sum_km || c.sum_minutes ? "hver på" : "på"} ${each.join(" og ")}`);
-  if (c.window === "week") parts.push("i løpet av én uke");
+  if (repeatsWeekly(c)) parts.push("hver uke, med poeng for hver uke du klarer det");
+  else if (c.window === "week") parts.push("i løpet av én uke");
   return parts.join(" ");
 }
 
@@ -37,7 +43,8 @@ function isoWeek(d: Date) {
   return t.toISOString().slice(0, 10);
 }
 
-export function criteriaMet(c: WorkoutCriteria, workouts: SimpleWorkout[], from: string, to: string) {
+/** Antall perioder (uker, eller én for hele perioden) der kriteriene er oppfylt. Som workout_task_periods i databasen. */
+export function criteriaPeriods(c: WorkoutCriteria, workouts: SimpleWorkout[], from: string, to: string) {
   const fromT = new Date(`${from}T00:00:00`).getTime();
   const toT = new Date(`${to}T23:59:59`).getTime();
   const q = workouts.filter((w) => {
@@ -53,7 +60,10 @@ export function criteriaMet(c: WorkoutCriteria, workouts: SimpleWorkout[], from:
     buckets.set(key, [...(buckets.get(key) ?? []), w]);
   }
   const need = Math.max(1, c.count ?? 1);
-  return [...buckets.values()].some((ws) => ws.length >= need
+  return [...buckets.values()].filter((ws) => ws.length >= need
     && ws.reduce((s, w) => s + w.distance_m, 0) >= (c.sum_km ?? 0) * 1000
-    && ws.reduce((s, w) => s + w.moving_time_s, 0) >= (c.sum_minutes ?? 0) * 60);
+    && ws.reduce((s, w) => s + w.moving_time_s, 0) >= (c.sum_minutes ?? 0) * 60).length;
 }
+
+export const criteriaMet = (c: WorkoutCriteria, workouts: SimpleWorkout[], from: string, to: string) =>
+  criteriaPeriods(c, workouts, from, to) > 0;
