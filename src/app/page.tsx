@@ -21,6 +21,9 @@ export default function Home(props: PageProps<"/">) {
         <Suspense fallback={<div className="card h-40 animate-pulse" />}>
           <HomeContent searchParams={props.searchParams} />
         </Suspense>
+        <footer className="text-center">
+          <Link href="/personvern" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-fjord-700 underline underline-offset-2">Personvern</Link>
+        </footer>
       </main>
     </div>
   );
