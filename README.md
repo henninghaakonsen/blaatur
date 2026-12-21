@@ -4,7 +4,7 @@ PWA for en vennegjeng: arrangørene planlegger en hemmelig tur, deltakerne trene
 Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Hostes på Vercel.
 
 ## Roller
-- **Arrangør**: ser og redigerer plan, pakkeliste og hint, og styrer invitasjoner.
+- **Arrangør**: ser og redigerer plan, pakkeliste og hint, deler deltakerlenken og gjør andre til arrangør under Gjengen. Det finnes ingen arrangørlenke.
 - **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
 Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_init.sql`), ikke bare i UI.
 
@@ -42,6 +42,9 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    - Supabase → Authentication → Sign In / Providers → Google: slå på, lim inn Client ID og Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL = `https://<domene>`,
      Redirect URLs: `https://<domene>/**` (og `http://localhost:3000/**` for lokal utvikling).
+   `0004_sikkerhet.sql` gjør det mulig å slette kontoer, stopper urealistiske manuelle økter og sørger for at en tur
+   alltid har minst én arrangør. Nye sjekker er `not valid`, så gamle rader stopper ikke migreringen.
+   Uten `CRON_SECRET` svarer cron-ruta 401, så den må være satt i Vercel.
    Logget noen inn før migreringene ble kjørt, mangler de profil. `0003_backfill_profiles.sql` lager manglende profiler.
    Får du «Databasen er ikke satt opp ennå» når du oppretter en tur, mangler migreringene. Kjørte du dem nettopp,
    last schema-cachen på nytt: SQL-editor → `notify pgrst, 'reload schema';`.

@@ -14,7 +14,7 @@ const MESSAGES: Record<string, string> = {
   avbrutt: "Strava-koblingen ble avbrutt.",
   feil: "Noe gikk galt med Strava-koblingen. Prøv igjen.",
   "mangler-tilgang": "Du må gi tilgang til å lese aktiviteter for at øktene skal komme inn.",
-  frakoblet: "Strava er koblet fra.",
+  frakoblet: "Strava er koblet fra, og øktene derfra er slettet.",
 };
 
 async function saveName(f: FormData) {
@@ -96,7 +96,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
                 </form>
               )}
             </div>
-            <form action="/api/strava/disconnect" method="post"><button className="btn-ghost">Koble fra Strava</button></form>
+            <form action="/api/strava/disconnect" method="post"><button className="btn-ghost">Koble fra Strava</button><p className="muted mt-1 text-sm">Øktene fra Strava slettes da fra Blåtur.</p></form>
           </>
         ) : (
           <>

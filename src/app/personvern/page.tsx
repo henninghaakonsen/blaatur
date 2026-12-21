@@ -37,7 +37,7 @@ export default function PrivacyPage() {
           <p>Kobler du til Strava, henter vi øktene dine: type aktivitet, navn, tidspunkt, distanse, tid i bevegelse og høydemeter. Vi henter ikke kart, GPS-spor, puls eller bilder.</p>
           <p><b>Strava-øktene vises bare for andre hvis du selv har slått på deling</b> under Profil. Uten deling ser bare du dem. Du kan slå delingen av igjen når du vil.</p>
           <p>Økter du legger inn manuelt i appen, vises alltid for de andre på turen.</p>
-          <p>Kobler du fra Strava, sletter vi tilgangsnøklene og ber Strava trekke tilbake tilgangen. Øktene som allerede er hentet, sletter vi når du ber om det.</p>
+          <p>Kobler du fra Strava, sletter vi tilgangsnøklene og ber Strava trekke tilbake tilgangen. Øktene som er hentet fra Strava, slettes samtidig. Økter du har lagt inn manuelt, blir stående. Det samme skjer hvis du trekker tilbake tilgangen inne på Strava.</p>
         </Section>
 
         <Section title="Varsler">

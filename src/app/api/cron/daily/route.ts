@@ -6,7 +6,9 @@ import { isActive, type Sidequest } from "@/lib/sidequests";
 
 // Kjøres av Vercel Cron (se vercel.json). Vercel sender "Authorization: Bearer $CRON_SECRET".
 export async function GET(request: NextRequest) {
-  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  // Uten CRON_SECRET ville «Bearer undefined» sluppet gjennom. Da stenger vi heller ruta.
+  const secret = process.env.CRON_SECRET;
+  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
   const hints = await notifyDueHints();

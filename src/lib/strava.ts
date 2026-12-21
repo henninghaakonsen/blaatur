@@ -70,11 +70,21 @@ export async function syncActivity(userId: string, activityId: number) {
   if (!token) return null;
   const { status, data } = await stravaGet<StravaActivity>(token, `/activities/${activityId}`);
   if (!data || isPrivate(data)) {
-    if (status === 404 || status === 403 || (data && isPrivate(data))) await admin.from("workouts").delete().eq("strava_id", activityId);
+    if (status === 404 || status === 403 || (data && isPrivate(data))) {
+      await admin.from("workouts").delete().eq("strava_id", activityId).eq("user_id", userId);
+    }
     return null;
   }
   await admin.from("workouts").upsert(toRow(userId, data), { onConflict: "strava_id" });
   return data;
+}
+
+/** Sjekker om brukeren fortsatt har gitt appen tilgang hos Strava. */
+export async function stillAuthorized(userId: string) {
+  const token = await getAccessToken(userId).catch(() => null);
+  if (!token) return false;
+  const { status } = await stravaGet<unknown>(token, "/athlete");
+  return status !== 401;
 }
 
 /** Henter historikk etter en dato (brukes rett etter tilkobling). */
@@ -95,8 +105,15 @@ export async function backfill(userId: string, after: Date) {
 }
 
 export async function deauthorize(userId: string) {
-  const admin = createAdminClient();
   const token = await getAccessToken(userId).catch(() => null);
   if (token) await fetch("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  await forgetStrava(userId);
+}
+
+/** Sletter Strava-koblingen og alle økter hentet fra Strava. Manuelle økter blir stående. */
+export async function forgetStrava(userId: string) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("workouts").delete().eq("user_id", userId).eq("source", "strava");
+  if (error) throw new Error(`Kunne ikke slette Strava-økter: ${error.message}`);
   await admin.from("strava_accounts").delete().eq("user_id", userId);
 }

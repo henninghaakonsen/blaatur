@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { syncActivity } from "@/lib/strava";
+import { forgetStrava, stillAuthorized, syncActivity } from "@/lib/strava";
 import { sendPushToTrip } from "@/lib/push";
 import { km, sportLabel } from "@/lib/util";
 import { isActive, type Sidequest } from "@/lib/sidequests";
@@ -35,14 +35,15 @@ async function handle(event: StravaEvent) {
   const { data: acc } = await admin.from("strava_accounts").select("user_id").eq("athlete_id", event.owner_id).maybeSingle();
   if (!acc) return;
 
+  // Strava signerer ikke webhooks, så hendelsen kan være forfalsket. Vi stoler derfor ikke på den,
+  // men spør Strava selv: frakobling sjekkes mot tokenet, sletting mot aktiviteten.
   if (event.object_type === "athlete") {
-    if (event.updates?.authorized === "false") await admin.from("strava_accounts").delete().eq("user_id", acc.user_id);
+    if (event.updates?.authorized === "false" && !(await stillAuthorized(acc.user_id))) {
+      await forgetStrava(acc.user_id);
+    }
     return;
   }
-  if (event.aspect_type === "delete") {
-    await admin.from("workouts").delete().eq("strava_id", event.object_id);
-    return;
-  }
+  // syncActivity henter aktiviteten fra Strava og sletter den bare hvis den er borte eller privat.
   const activity = await syncActivity(acc.user_id, event.object_id);
   if (activity && event.aspect_type === "create") await announce(acc.user_id, activity);
 }
