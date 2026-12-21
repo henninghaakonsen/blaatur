@@ -5,7 +5,7 @@ import { getTripContext } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { describeCriteria } from "@/lib/task-rules";
-import { sidequestEnd, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
+import { boardTotal, boardValue, sidequestEnd, sortBoard, usesWorkouts, type BoardMetric, type Sidequest, type Task } from "@/lib/sidequests";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
 import { Avatar, Empty, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask } from "../../actions";
@@ -31,6 +31,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
   const { id, sid } = await params;
   const sp = await searchParams;
   const period = sp.periode === "uke" ? "uke" : "totalt";
+  const metric: BoardMetric = sp.vis === "minutter" ? "minutter" : "km";
   const { supabase, user, trip, isOrganizer } = await getTripContext(id);
   const { data: sq } = await supabase.from("sidequests").select("*").eq("id", sid).eq("trip_id", id).maybeSingle<Sidequest>();
   if (!sq) notFound();
@@ -120,6 +121,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <div><label className="label">Min. minutter per økt</label><input name="min_minutes" inputMode="numeric" className="input bg-white" /></div>
                 <div><label className="label">Antall økter</label><input name="count" inputMode="numeric" placeholder="1" className="input bg-white" /></div>
                 <div><label className="label">Km til sammen</label><input name="sum_km" inputMode="decimal" className="input bg-white" /></div>
+                <div><label className="label">Minutter til sammen</label><input name="sum_minutes" inputMode="numeric" className="input bg-white" /></div>
               </div>
               </div>
               <button className="btn">Legg til oppgave</button>
@@ -143,12 +145,12 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         </ol>
       </section>
 
-      {usesWorkouts(tasks ?? []) && <Distance sq={sq} tripId={id} userId={user.id} period={period} until={until} />}
+      {usesWorkouts(tasks ?? []) && <Distance sq={sq} tripId={id} userId={user.id} period={period} metric={metric} until={until} />}
     </>
   );
 }
 
-async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; tripId: string; userId: string; period: "uke" | "totalt"; until: string }) {
+async function Distance({ sq, tripId, userId, period, metric, until }: { sq: Sidequest; tripId: string; userId: string; period: "uke" | "totalt"; metric: BoardMetric; until: string }) {
   const { supabase, user } = await getTripContext(tripId);
   const weekStart = mondayThisWeek();
   const { data: memberIds } = await supabase.from("trip_members").select("user_id").eq("trip_id", tripId);
@@ -159,7 +161,12 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
       .order("started_at", { ascending: false }).limit(15).returns<Workout[]>(),
     createAdminClient().from("strava_accounts").select("user_id").eq("user_id", userId).maybeSingle(),
   ]);
-  const max = Math.max(1, ...(board ?? []).map((r) => Number(r.distance_m)));
+  const rows = sortBoard(board ?? [], metric);
+  const value = (r: Row) => boardValue(r, metric);
+  const max = Math.max(1, ...rows.map(value));
+  const total = boardTotal(rows, metric);
+  const href = (p: string, m: BoardMetric) => `?periode=${p}${m === "minutter" ? "&vis=minutter" : ""}`;
+  const seg = (on: boolean) => `rounded-full px-3 py-1.5 transition ${on ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`;
 
   return (
     <>
@@ -173,19 +180,26 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
 
 
       <section className="card">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="h2">Kilometer</h2>
+            <h2 className="h2">{metric === "km" ? "Kilometer" : "Aktive minutter"}</h2>
             <p className="muted">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(sq.starts_on, { day: "numeric", month: "short" })}`}</p>
           </div>
-          <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
-            <Link href="?periode=totalt" className={`rounded-full px-3 py-1.5 transition ${period === "totalt" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>Totalt</Link>
-            <Link href="?periode=uke" className={`rounded-full px-3 py-1.5 transition ${period === "uke" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>Uka</Link>
+          <div className="flex flex-wrap gap-2 text-sm font-semibold">
+            <div className="flex rounded-full bg-fjord-50 p-1">
+              <Link href={href(period, "km")} className={seg(metric === "km")}>Km</Link>
+              <Link href={href(period, "minutter")} className={seg(metric === "minutter")}>Minutter</Link>
+            </div>
+            <div className="flex rounded-full bg-fjord-50 p-1">
+              <Link href={href("totalt", metric)} className={seg(period === "totalt")}>Totalt</Link>
+              <Link href={href("uke", metric)} className={seg(period === "uke")}>Uka</Link>
+            </div>
           </div>
         </div>
+        <p className="mb-3 rounded-2xl bg-fjord-50 px-3 py-2 text-sm">Gjengen til sammen: <b>{metric === "km" ? `${km(total)} km` : duration(total)}</b></p>
         <ol className="flex flex-col gap-1">
-          {(board ?? []).map((r, i) => {
-            const medal = i < 3 && Number(r.distance_m) > 0 ? ["🥇", "🥈", "🥉"][i] : null;
+          {rows.map((r, i) => {
+            const medal = i < 3 && value(r) > 0 ? ["🥇", "🥈", "🥉"][i] : null;
             const me = r.user_id === user.id;
             return (
               <li key={r.user_id} className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${me ? "bg-fjord-50" : ""}`}>
@@ -194,12 +208,12 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className={`truncate ${me ? "font-bold" : "font-medium"}`}>{r.display_name}</span>
-                    <span className="font-display font-bold tabular-nums">{km(r.distance_m)} <span className="text-xs font-medium text-slate-600">km</span></span>
+                    <span className="font-display font-bold tabular-nums">{metric === "km" ? <>{km(r.distance_m)} <span className="text-xs font-medium text-slate-600">km</span></> : duration(r.moving_time_s)}</span>
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fjord-100/70">
-                    <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(Number(r.distance_m) / max) * 100}%` }} />
+                    <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(value(r) / max) * 100}%` }} />
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">{r.workouts} økter · {duration(r.moving_time_s)}</p>
+                  <p className="mt-1 text-xs text-slate-600">{r.workouts} økter · {metric === "km" ? duration(r.moving_time_s) : `${km(r.distance_m)} km`}</p>
                 </div>
               </li>
             );

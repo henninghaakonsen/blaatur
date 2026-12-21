@@ -138,7 +138,7 @@ export async function addTask(sidequestId: string, f: FormData) {
   const rule = f.get("rule") === "workout" ? "workout" : "manual";
   const sport = str(f, "sport");
   const criteria = rule === "workout"
-    ? { sports: sport ? [sport] : [], min_km: num("min_km"), min_minutes: num("min_minutes"), count: num("count"), sum_km: num("sum_km"), window: f.get("window") === "week" ? "week" : "total" }
+    ? { sports: sport ? [sport] : [], min_km: num("min_km"), min_minutes: num("min_minutes"), count: num("count"), sum_km: num("sum_km"), sum_minutes: num("sum_minutes"), window: f.get("window") === "week" ? "week" : "total" }
     : {};
   check((await supabase.from("sidequest_tasks").insert({
     sidequest_id: sidequestId, title: str(f, "title"), description: str(f, "description"), points: num("points") ?? 1, rule, criteria,

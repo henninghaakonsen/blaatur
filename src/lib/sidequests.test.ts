@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isActive, sidequestEnd, usesWorkouts } from "./sidequests";
+import { boardTotal, isActive, sidequestEnd, sortBoard, usesWorkouts } from "./sidequests";
 
 describe("sidequestEnd", () => {
   it("bruker egen sluttdato når den finnes", () => {
@@ -28,5 +28,23 @@ describe("usesWorkouts (trening er en oppgavetype)", () => {
   });
   it("er usann for en sidequest uten oppgaver", () => {
     expect(usesWorkouts([])).toBe(false);
+  });
+});
+
+describe("topplista i km eller minutter", () => {
+  const rows = [
+    { name: "Kari", distance_m: 30000, moving_time_s: 7200 },
+    { name: "Ola", distance_m: "5000", moving_time_s: "14400" },
+  ];
+
+  it("rangerer på aktive minutter uavhengig av distanse", () => {
+    expect(sortBoard(rows, "minutter").map((r) => r.name)).toEqual(["Ola", "Kari"]);
+    expect(sortBoard(rows, "km").map((r) => r.name)).toEqual(["Kari", "Ola"]);
+  });
+
+  it("summerer for hele gjengen uten å endre lista", () => {
+    expect(boardTotal(rows, "minutter")).toBe(21600);
+    expect(boardTotal(rows, "km")).toBe(35000);
+    expect(rows[0].name).toBe("Kari");
   });
 });

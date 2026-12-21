@@ -8,6 +8,7 @@ export type WorkoutCriteria = {
   min_minutes?: number;
   count?: number;
   sum_km?: number;
+  sum_minutes?: number;
   window?: "total" | "week";
 };
 
@@ -18,12 +19,13 @@ export function describeCriteria(c: WorkoutCriteria) {
   const sports = c.sports?.length ? c.sports.map((s) => (SPORT_LABELS[s] ?? s).toLowerCase()).join(" eller ") : null;
   const count = Math.max(1, c.count ?? 1);
   const parts: string[] = [];
-  if (c.sum_km) parts.push(`${c.sum_km} km ${sports ?? "trening"} til sammen`);
+  const sums = [c.sum_km && `${c.sum_km} km`, c.sum_minutes && `${c.sum_minutes} minutter`].filter(Boolean);
+  if (sums.length) parts.push(`${sums.join(" og ")} ${sports ?? "trening"} til sammen`);
   else parts.push(count > 1 ? `${count} økter${sports ? ` med ${sports}` : ""}` : `én økt${sports ? ` med ${sports}` : ""}`);
   const each: string[] = [];
   if (c.min_km) each.push(`minst ${c.min_km} km`);
   if (c.min_minutes) each.push(`minst ${c.min_minutes} min`);
-  if (each.length) parts.push(`${count > 1 || c.sum_km ? "hver på" : "på"} ${each.join(" og ")}`);
+  if (each.length) parts.push(`${count > 1 || c.sum_km || c.sum_minutes ? "hver på" : "på"} ${each.join(" og ")}`);
   if (c.window === "week") parts.push("i løpet av én uke");
   return parts.join(" ");
 }
@@ -51,5 +53,7 @@ export function criteriaMet(c: WorkoutCriteria, workouts: SimpleWorkout[], from:
     buckets.set(key, [...(buckets.get(key) ?? []), w]);
   }
   const need = Math.max(1, c.count ?? 1);
-  return [...buckets.values()].some((ws) => ws.length >= need && ws.reduce((s, w) => s + w.distance_m, 0) >= (c.sum_km ?? 0) * 1000);
+  return [...buckets.values()].some((ws) => ws.length >= need
+    && ws.reduce((s, w) => s + w.distance_m, 0) >= (c.sum_km ?? 0) * 1000
+    && ws.reduce((s, w) => s + w.moving_time_s, 0) >= (c.sum_minutes ?? 0) * 60);
 }

@@ -23,3 +23,15 @@ export const sidequestEnd = (sq: Pick<Sidequest, "ends_on">, tripStartsOn: strin
 
 export const isActive = (sq: Pick<Sidequest, "starts_on" | "ends_on">, tripStartsOn: string, today = new Date().toISOString().slice(0, 10)) =>
   sq.starts_on <= today && sidequestEnd(sq, tripStartsOn) >= today;
+
+/** Topplista i treningsdelen kan rangeres på kilometer eller aktive minutter (alle aktiviteter teller likt). */
+export type BoardMetric = "km" | "minutter";
+type BoardRow = { distance_m: number | string; moving_time_s: number | string };
+
+export const boardValue = (r: BoardRow, metric: BoardMetric) => Number(metric === "km" ? r.distance_m : r.moving_time_s);
+
+export const sortBoard = <T extends BoardRow>(rows: T[], metric: BoardMetric) =>
+  [...rows].sort((a, b) => boardValue(b, metric) - boardValue(a, metric));
+
+/** Summen for hele gjengen, i meter eller sekunder. */
+export const boardTotal = (rows: BoardRow[], metric: BoardMetric) => rows.reduce((s, r) => s + boardValue(r, metric), 0);

@@ -27,6 +27,12 @@ describe("criteriaMet (oppgaver som løses av økter)", () => {
     expect(criteriaMet({ count: 3, window: "week" }, sammeUke, from, to)).toBe(true);
   });
 
+  it("minutter til sammen, der alle aktiviteter teller likt", () => {
+    const økter = [run("2027-03-02", 5, 100), run("2027-03-10", 0, 150, "Yoga")];
+    expect(criteriaMet({ sum_minutes: 300 }, økter, from, to)).toBe(false);
+    expect(criteriaMet({ sum_minutes: 300 }, [...økter, run("2027-03-20", 20, 50, "Ride")], from, to)).toBe(true);
+  });
+
   it("km til sammen", () => {
     expect(criteriaMet({ sum_km: 20 }, [run("2027-03-02", 8), run("2027-03-20", 11)], from, to)).toBe(false);
     expect(criteriaMet({ sum_km: 20 }, [run("2027-03-02", 8), run("2027-03-20", 12)], from, to)).toBe(true);
@@ -37,5 +43,7 @@ describe("describeCriteria", () => {
   it("beskriver krav på norsk", () => {
     expect(describeCriteria({ sports: ["Run"], min_km: 10 })).toBe("én økt med løping på minst 10 km");
     expect(describeCriteria({ count: 3, window: "week" })).toBe("3 økter i løpet av én uke");
+    expect(describeCriteria({ sum_minutes: 300 })).toBe("300 minutter trening til sammen");
+    expect(describeCriteria({ sum_km: 50, sum_minutes: 300, sports: ["Run"] })).toBe("50 km og 300 minutter løping til sammen");
   });
 });
