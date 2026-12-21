@@ -218,6 +218,22 @@ describe("trening og Strava-samtykke", () => {
 });
 
 describe("kontosletting", () => {
+  it("sletting av en deltaker fjerner medlemskap, økter, Strava-kobling, varsler og avkrysninger", async () => {
+    const borte = await createUser(db, "Borte Bjørn");
+    await asUser(db, borte, (q) => q("select join_trip($1)", [code]));
+    await db.admin.query("insert into workouts (user_id, source, sport_type, moving_time_s, started_at) values ($1, 'manual', 'Run', 600, now())", [borte]);
+    await db.admin.query("insert into strava_accounts (user_id, athlete_id, access_token, refresh_token, expires_at) values ($1, 99, 'a', 'r', now())", [borte]);
+    await db.admin.query("insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.test/x', 'p', 'a')", [borte]);
+
+    await db.admin.query("delete from auth.users where id = $1", [borte]);
+
+    for (const table of ["profiles", "trip_members", "workouts", "strava_accounts", "push_subscriptions", "task_completions"]) {
+      const col = table === "profiles" ? "id" : "user_id";
+      const { rows } = await db.admin.query(`select count(*)::int as n from ${table} where ${col} = $1`, [borte]);
+      expect({ table, n: rows[0].n }).toEqual({ table, n: 0 });
+    }
+  });
+
   it("en bruker som har laget tur, plan og hint, kan slettes", async () => {
     const t3 = await asUser(db, fremmed, async (q) => {
       const id = (await q("select create_trip('Fridas tur', '2027-11-01', '2027-11-02') as id")).rows[0].id as string;
