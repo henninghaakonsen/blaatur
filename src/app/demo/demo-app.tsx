@@ -348,7 +348,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
   const [form, setForm] = useState(false);
   return (
     <>
-      <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">Sidequests er utfordringer fram mot turen. Denne gangen trening og turferdigheter, neste gang kanskje noe helt annet.</p>
+      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen. Denne gangen trening og turferdigheter, neste gang kanskje noe helt annet.</p>
       {s.sidequests.filter((x) => isOrg || x.published).map((sq) => {
         const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
         const done = tasks.filter((t) => taskDone(s, t, me, sq)).length;
@@ -421,7 +421,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
 
   return (
     <>
-      <button onClick={back} className="min-h-11 self-start rounded-full bg-white/80 px-4 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</button>
+      <button onClick={back} className="min-h-11 self-start rounded-full bg-white px-4 text-sm font-semibold text-fjord-700 shadow-sm ring-1 ring-fjord-100">‹ Alle sidequests</button>
       <section className="card">
         <div className="flex items-center gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
@@ -811,7 +811,7 @@ function Packing({ s, isOrg, update }: { s: DemoState; isOrg: boolean; update: (
   const editing = s.packing.find((p) => p.id === edit);
   return (
     <>
-      <p className={`rounded-2xl px-4 py-3 text-sm ${isOrg ? "bg-[#fff1c7] text-fjord-950" : "bg-white/70 text-slate-600"}`}>
+      <p className={`rounded-2xl px-4 py-3 text-sm ${isOrg ? "bg-[#fff1c7] text-fjord-950" : "bg-white text-slate-700 shadow-sm ring-1 ring-fjord-100"}`}>
         {isOrg ? "👁️ Trykk på merket for å avsløre eller skjule. Trykk på ✏️ for å endre eller slette." : "Dette har arrangørene avslørt så langt. Det kan komme mer! 👀"}
       </p>
       {cats.map((c) => (
@@ -1063,7 +1063,7 @@ function Program({ s, openPlace }: { s: DemoState; openPlace: (id: string) => vo
   const hidden = s.plan.length - visible.length;
   return (
     <>
-      <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">
+      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">
         Programmet avsløres litt etter litt. Når noe nærmer seg, dukker det opp her med sted og kart.
       </p>
       <DayList items={visible} now={now} isOrg={false} openPlace={openPlace} />

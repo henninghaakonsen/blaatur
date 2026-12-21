@@ -44,7 +44,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
 
   return (
     <>
-      <Link href={`/tur/${id}/sidequests`} className="self-start rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</Link>
+      <Link href={`/tur/${id}/sidequests`} className="min-h-11 inline-flex items-center self-start rounded-full bg-white px-4 ring-1 ring-fjord-100 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</Link>
       <section className="card">
         <div className="flex items-center gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>

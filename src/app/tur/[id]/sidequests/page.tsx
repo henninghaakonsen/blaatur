@@ -20,7 +20,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
 
   return (
     <>
-      <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-slate-600">Sidequests er utfordringer fram mot turen. Trening, ferdigheter eller noe helt annet.</p>
+      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen. Trening, ferdigheter eller noe helt annet.</p>
       {!(sqs ?? []).length && <div className="card"><Empty icon="🚩">{isOrganizer ? "Ingen sidequests ennå. Lag den første under." : "Arrangørene har ikke laget noen sidequests ennå."}</Empty></div>}
       {(sqs ?? []).map((sq) => {
         const ts = (tasks ?? []).filter((t) => t.sidequest_id === sq.id);
