@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Empty, Mountains, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { PoweredByStrava } from "@/components/strava";
-import { criteriaMet, describeCriteria, type WorkoutCriteria } from "@/lib/task-rules";
+import { criteriaMet, criteriaPeriods, describeCriteria, repeatsWeekly, type WorkoutCriteria } from "@/lib/task-rules";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { initialState, ME, type DemoNotification, type DemoPlanItem, type DemoSidequest, type DemoState, type DemoTask, type DemoWorkout, type Role } from "./data";
 import { directionsUrl, embedMapUrl, KINDS, parseCoords, revealLabel, REVEAL_OPTIONS } from "@/lib/plan";
@@ -229,6 +229,7 @@ function taskDone(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest) 
 /** Poeng for én oppgave. Gjentakende oppgaver gir poeng for hver fullførte periode. */
 function taskPoints(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest) {
   if (t.rule === "recurring" && t.recurring) return recurringProgress(s, t, userId, sq).fulfilled * t.points;
+  if (t.rule === "workout" && repeatsWeekly(t.criteria)) return criteriaPeriods(t.criteria, s.workouts.filter((w) => w.userId === userId), sq.starts_on, sq.ends_on) * t.points;
   return taskDone(s, t, userId, sq) ? t.points : 0;
 }
 function taskMax(t: DemoTask, sq: DemoSidequest) {
@@ -407,11 +408,17 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
   const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
   const board = pointsBoard(s, sq);
   const [kmPeriod, setKmPeriod] = useState<"total" | "week">("total");
+  const [metric, setMetric] = useState<"km" | "min">("km");
   const [editing, setEditing] = useState(false);
   const [editTask, setEditTask] = useState<string | null>(null);
   const [awardFor, setAwardFor] = useState<string | null>(null);
-  const kb = useMemo(() => kmBoard(s, sq, kmPeriod === "week" ? monday() : undefined), [s, sq, kmPeriod]);
-  const kmMax = Math.max(1, ...kb.map((r) => r.m));
+  const kb = useMemo(() => {
+    const rows = kmBoard(s, sq, kmPeriod === "week" ? monday() : undefined);
+    return metric === "km" ? rows : [...rows].sort((a, b) => b.sec - a.sec);
+  }, [s, sq, kmPeriod, metric]);
+  const val = (r: { m: number; sec: number }) => (metric === "km" ? r.m : r.sec);
+  const kmMax = Math.max(1, ...kb.map(val));
+  const kbTotal = kb.reduce((a, r) => a + val(r), 0);
   const feed = s.workouts.filter((w) => w.started_at >= sq.starts_on).slice(0, 8);
 
   function simulate(x: (typeof SIM)[number]) {
@@ -564,20 +571,26 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
       {usesWorkouts(tasks) && (
         <>
           <section className="card">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="h2">Kilometer</h2>
-              <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
-                {(["total", "week"] as const).map((p) => <button key={p} onClick={() => setKmPeriod(p)} className={`min-h-11 rounded-full px-4 ${kmPeriod === p ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>{p === "total" ? "Totalt" : "Uka"}</button>)}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="h2">{metric === "km" ? "Kilometer" : "Aktive minutter"}</h2>
+              <div className="flex flex-wrap gap-2 text-sm font-semibold">
+                <div className="flex rounded-full bg-fjord-50 p-1">
+                  {(["km", "min"] as const).map((m) => <button key={m} onClick={() => setMetric(m)} className={`min-h-11 rounded-full px-4 ${metric === m ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>{m === "km" ? "Km" : "Minutter"}</button>)}
+                </div>
+                <div className="flex rounded-full bg-fjord-50 p-1">
+                  {(["total", "week"] as const).map((p) => <button key={p} onClick={() => setKmPeriod(p)} className={`min-h-11 rounded-full px-4 ${kmPeriod === p ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>{p === "total" ? "Totalt" : "Uka"}</button>)}
+                </div>
               </div>
             </div>
+            <p className="mb-3 rounded-2xl bg-fjord-50 px-3 py-2 text-sm">Gjengen til sammen: <b>{metric === "km" ? `${km(kbTotal)} km` : duration(kbTotal)}</b></p>
             <ol className="flex flex-col gap-2">
               {kb.map((r) => (
                 <li key={r.p.id} className="flex items-center gap-3">
                   <Avatar name={r.p.name} size={30} />
                   <div className="flex-1">
-                    <div className="flex justify-between text-sm"><span className="font-medium">{r.p.name}</span><span className="font-display font-bold">{km(r.m)} km</span></div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fjord-100/70"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(r.m / kmMax) * 100}%` }} /></div>
-                    <p className="mt-0.5 text-xs text-slate-600">{r.n} økter · {duration(r.sec)}</p>
+                    <div className="flex justify-between text-sm"><span className="font-medium">{r.p.name}</span><span className="font-display font-bold">{metric === "km" ? `${km(r.m)} km` : duration(r.sec)}</span></div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fjord-100/70"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(val(r) / kmMax) * 100}%` }} /></div>
+                    <p className="mt-0.5 text-xs text-slate-600">{r.n} økter · {metric === "km" ? duration(r.sec) : `${km(r.m)} km`}</p>
                   </div>
                 </li>
               ))}
@@ -636,7 +649,7 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
       const sport = String(f.get("sport") ?? "");
       const base = { sports: sport ? [sport] : [], min_km: n("min_km"), min_minutes: n("min_minutes") };
       const criteria: WorkoutCriteria = rule === "workout"
-        ? { ...base, count: n("count"), sum_km: n("sum_km"), window: f.get("window") === "week" ? "week" : "total" }
+        ? { ...base, count: n("count"), sum_km: n("sum_km"), sum_minutes: n("sum_minutes"), window: f.get("window") === "week" ? "week" : "total", repeat: f.get("window") === "week" && f.get("repeat") === "on" }
         : rule === "recurring" && source === "workout" ? base : {};
       save({
         id: initial?.id ?? uid(), sidequestId, title: String(f.get("title")).trim(), points: n("points") ?? 0, rule, criteria,
@@ -675,6 +688,8 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
           {rule === "workout" && <>
             <label className="block"><span className="label">Antall økter</span><input name="count" inputMode="numeric" placeholder="1" defaultValue={c.count ?? ""} className="input bg-white" /></label>
             <label className="block"><span className="label">Km til sammen</span><input name="sum_km" inputMode="decimal" defaultValue={c.sum_km ?? ""} className="input bg-white" /></label>
+            <label className="block"><span className="label">Minutter til sammen</span><input name="sum_minutes" inputMode="numeric" defaultValue={c.sum_minutes ?? ""} className="input bg-white" /></label>
+            <label className="col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" name="repeat" defaultChecked={!!c.repeat} className="mt-1" /> <span>Poeng for hver uke målet nås <span className="block text-xs text-slate-600">Gjelder når perioden er «Innenfor én uke». Ukene går fra mandag til søndag.</span></span></label>
           </>}
         </div>
       )}

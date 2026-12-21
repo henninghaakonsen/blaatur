@@ -168,6 +168,43 @@ describe("trening og Strava-samtykke", () => {
     // Arrangøren med manuell økt, og deltakeren med Strava-økta fra testen over.
     expect(rows).toEqual([{ user_id: arr, source: "workout" }, { user_id: delt, source: "workout" }].sort((a, b) => a.user_id.localeCompare(b.user_id)));
   });
+
+  it("en oppgave med minutter til sammen teller alle aktiviteter likt", async () => {
+    const task = await asUser(db, arr, async (q) => {
+      const sq = (await q("insert into sidequests (trip_id, title, starts_on, ends_on) values ($1, 'Flest aktive minutter', current_date - 7, current_date + 7) returning id", [trip])).rows[0].id;
+      return (await q("insert into sidequest_tasks (sidequest_id, title, rule, criteria) values ($1, '2 timer aktivitet', 'workout', '{\"sum_minutes\":120}') returning id", [sq])).rows[0].id as string;
+    });
+    const done = async () => (await db.admin.query("select user_id from task_completions where task_id = $1", [task])).rows.map((r) => r.user_id);
+    const økt = (sport: string, min: number) => asUser(db, arr, (q) =>
+      q("insert into workouts (user_id, source, sport_type, moving_time_s, started_at) values ($1, 'manual', $2, $3, now())", [arr, sport, min * 60]));
+
+    await økt("Yoga", 60);
+    expect(await done()).toEqual([]);
+    await økt("Ride", 70);
+    expect(await done()).toEqual([arr]);
+  });
+
+  it("et ukemål i minutter gir poeng for hver uke det nås, og en manuell oppgave kan ikke få flere uker", async () => {
+    const { sq, task } = await asUser(db, arr, async (q) => {
+      const sq = (await q("insert into sidequests (trip_id, title, starts_on, ends_on) values ($1, 'Aktive minutter hver uke', current_date - 21, current_date + 7) returning id", [trip])).rows[0].id as string;
+      const task = (await q("insert into sidequest_tasks (sidequest_id, title, points, rule, criteria) values ($1, '150 min i uka', 2, 'workout', '{\"sum_minutes\":150,\"window\":\"week\",\"repeat\":true}') returning id", [sq])).rows[0].id as string;
+      return { sq, task };
+    });
+    const økt = (daysAgo: number, min: number) => asUser(db, delt, (q) =>
+      q("insert into workouts (user_id, source, sport_type, moving_time_s, started_at) values ($1, 'manual', 'Walk', $2, date_trunc('week', now()) - make_interval(days => $3) + interval '12 hours')", [delt, min * 60, daysAgo]));
+    await økt(14, 160); // to uker før denne
+    await økt(7, 100);  // forrige uke, for lite
+    await økt(0, 150);  // denne uka
+
+    const { rows } = await db.admin.query("select periods from task_completions where task_id = $1 and user_id = $2", [task, delt]);
+    expect(rows).toEqual([{ periods: 2 }]);
+    const points = await asUser(db, delt, async (q) => (await q("select points from sidequest_points($1) where user_id = $2", [sq, delt])).rows[0].points);
+    expect(Number(points)).toBe(4);
+
+    const manual = await asUser(db, arr, async (q) => (await q("insert into sidequest_tasks (sidequest_id, title) values ($1, 'Kryss av') returning id", [sq])).rows[0].id as string);
+    await expect(asUser(db, delt, (q) => q("insert into task_completions (task_id, user_id, source, periods) values ($1, $2, 'manual', 99)", [manual, delt])))
+      .rejects.toThrow(/task_completions_periods_valid/);
+  });
 });
 
 describe("kontosletting", () => {
