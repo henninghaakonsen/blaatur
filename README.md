@@ -25,7 +25,16 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
 - Nye Strava-apper kan bare koble til 1 utøver før Strava godkjenner økt kapasitet. Søk tidlig.
 
 ## Oppsett
-1. **Supabase**: lag prosjekt, kjør migreringene i `supabase/migrations/` i rekkefølge (SQL-editor eller `supabase db push`).
+1. **Supabase**: lag prosjekt og kjør migreringene med CLI-en (den husker hvilke som er kjørt):
+   ```sh
+   npx supabase login
+   npx supabase link --project-ref <prosjekt-ref>
+   npx supabase db push --remote --dry-run   # viser hva som vil kjøres
+   npx supabase db push --remote
+   ```
+   Migreringene er idempotente (bare `if not exists`, `create or replace` og `drop … if exists` på policyer og funksjoner),
+   så det går fint selv om noen av dem allerede er limt inn i SQL-editoren. Ingen migrering sletter tabeller, kolonner eller rader.
+   Nye migreringer skal følge samme regel.
    - Google Cloud Console → APIs & Services → Credentials → OAuth client ID (type *Web application*):
      - Authorized JavaScript origins: `https://<domene>`
      - Authorized redirect URIs: `https://<prosjekt-ref>.supabase.co/auth/v1/callback` (Supabase sin, ikke appens)

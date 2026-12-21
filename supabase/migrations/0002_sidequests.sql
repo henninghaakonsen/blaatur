@@ -1,7 +1,7 @@
 -- Sidequests: valgfrie utfordringer per tur. Turen er hovedsaken.
 -- En sidequest er en samling oppgaver. En oppgave løses manuelt (kryss av) eller automatisk fra treningsøkter.
 
-create table sidequests (
+create table if not exists sidequests (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references trips (id) on delete cascade,
   title text not null,
@@ -15,9 +15,9 @@ create table sidequests (
   sort integer not null default 0,
   created_at timestamptz not null default now()
 );
-create index on sidequests (trip_id, sort);
+create index if not exists sidequests_trip_id_sort_idx on sidequests (trip_id, sort);
 
-create table sidequest_tasks (
+create table if not exists sidequest_tasks (
   id uuid primary key default gen_random_uuid(),
   sidequest_id uuid not null references sidequests (id) on delete cascade,
   title text not null,
@@ -29,9 +29,9 @@ create table sidequest_tasks (
   sort integer not null default 0,
   created_at timestamptz not null default now()
 );
-create index on sidequest_tasks (sidequest_id, sort);
+create index if not exists sidequest_tasks_sidequest_id_sort_idx on sidequest_tasks (sidequest_id, sort);
 
-create table task_completions (
+create table if not exists task_completions (
   task_id uuid not null references sidequest_tasks (id) on delete cascade,
   user_id uuid not null references profiles (id) on delete cascade,
   source text not null check (source in ('manual', 'workout')),
@@ -56,33 +56,45 @@ alter table sidequests enable row level security;
 alter table sidequest_tasks enable row level security;
 alter table task_completions enable row level security;
 
+drop policy if exists "sidequests: arrangører alt" on sidequests;
 create policy "sidequests: arrangører alt" on sidequests for all
   using (is_trip_organizer(trip_id)) with check (is_trip_organizer(trip_id));
+drop policy if exists "sidequests: deltakere ser publiserte" on sidequests;
 create policy "sidequests: deltakere ser publiserte" on sidequests for select
   using (published and is_trip_member(trip_id));
 
+drop policy if exists "oppgaver: arrangører alt" on sidequest_tasks;
 create policy "oppgaver: arrangører alt" on sidequest_tasks for all
   using (is_trip_organizer((select trip_id from sidequests where id = sidequest_id)))
   with check (is_trip_organizer((select trip_id from sidequests where id = sidequest_id)));
+drop policy if exists "oppgaver: medlemmer ser synlige" on sidequest_tasks;
 create policy "oppgaver: medlemmer ser synlige" on sidequest_tasks for select using (sidequest_visible(sidequest_id));
 
 -- Fullføringer: egne alltid; andres hvis de ikke bygger på Strava, eller personen deler Strava.
+drop policy if exists "fullført: se" on task_completions;
 create policy "fullført: se" on task_completions for select using (
   user_id = auth.uid() or (is_trip_member(task_trip(task_id)) and (not uses_strava or shares_strava(user_id))));
+drop policy if exists "fullført: kryss av manuelle" on task_completions;
 create policy "fullført: kryss av manuelle" on task_completions for insert with check (
   user_id = auth.uid() and source = 'manual' and is_trip_member(task_trip(task_id))
   and exists (select 1 from sidequest_tasks k where k.id = task_id and k.rule = 'manual' and sidequest_visible(k.sidequest_id)));
+drop policy if exists "fullført: angre egne manuelle" on task_completions;
 create policy "fullført: angre egne manuelle" on task_completions for delete using (user_id = auth.uid() and source = 'manual');
 
--- Flytt dagens treningsoppsett over til en treningssidequest per tur.
-insert into sidequests (trip_id, title, description, emoji, starts_on, ends_on, show_distance_board, config)
-select id, 'Kom i form', 'Tren mot turen. Økter fra Strava og manuelle økter teller.', '🏃',
-       training_starts_on, starts_on - 1, true,
-       case when weekly_goal_km is null then '{}'::jsonb else jsonb_build_object('weekly_goal_km', weekly_goal_km) end
-from trips;
-
-alter table trips drop column training_starts_on;
-alter table trips drop column weekly_goal_km;
+-- Flytt dagens treningsoppsett over til en treningssidequest per tur (bare turer som ikke har noen sidequest ennå,
+-- så det er trygt å kjøre flere ganger). Kolonnene trips.training_starts_on og trips.weekly_goal_km blir stående
+-- ubrukt i stedet for å slettes: da kan ingen data forsvinne.
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'trips' and column_name = 'training_starts_on') then
+    insert into sidequests (trip_id, title, description, emoji, starts_on, ends_on, show_distance_board, config)
+    select t.id, 'Kom i form', 'Tren mot turen. Økter fra Strava og manuelle økter teller.', '🏃',
+           t.training_starts_on, t.starts_on - 1, true,
+           case when t.weekly_goal_km is null then '{}'::jsonb else jsonb_build_object('weekly_goal_km', t.weekly_goal_km) end
+    from trips t
+    where not exists (select 1 from sidequests s where s.trip_id = t.id);
+  end if;
+end $$;
 
 -- Automatisk løsning av treningsoppgaver ------------------------------------
 -- Sjekker om en brukers økter oppfyller kriteriene, eventuelt bare med manuelle økter.
@@ -143,7 +155,7 @@ begin
   return null;
 end $$;
 
-create trigger workouts_evaluate_tasks after insert or update or delete on workouts
+create or replace trigger workouts_evaluate_tasks after insert or update or delete on workouts
   for each row execute function workouts_changed();
 
 -- Når en arrangør endrer en oppgave, sjekk alle medlemmer på nytt.
@@ -161,7 +173,7 @@ begin
   return null;
 end $$;
 
-create trigger sidequest_tasks_evaluate after insert or update of rule, criteria on sidequest_tasks
+create or replace trigger sidequest_tasks_evaluate after insert or update of rule, criteria on sidequest_tasks
   for each row execute function tasks_changed();
 
 -- Topplister ----------------------------------------------------------------
@@ -179,7 +191,7 @@ language sql stable security invoker set search_path = public as $$
   order by 4 desc, 5 desc, 2;
 $$;
 
-drop function trip_leaderboard(uuid, timestamptz);
+drop function if exists trip_leaderboard(uuid, timestamptz);
 create or replace function sidequest_distance(p_sidequest uuid, p_from timestamptz default null)
 returns table (user_id uuid, display_name text, avatar_url text, distance_m numeric, moving_time_s bigint, workouts bigint)
 language sql stable security invoker set search_path = public as $$
@@ -199,7 +211,7 @@ $$;
 grant execute on function sidequest_points, sidequest_distance to authenticated;
 
 -- create_trip uten treningsfelt
-drop function create_trip(text, date, date, date);
+drop function if exists create_trip(text, date, date, date);
 create or replace function create_trip(p_name text, p_starts_on date, p_ends_on date)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare t uuid;
@@ -212,7 +224,7 @@ begin
   insert into trip_invites (trip_id, role) values (t, 'participant'), (t, 'organizer');
   return t;
 end $$;
-grant execute on function create_trip to authenticated;
+grant execute on function create_trip(text, date, date) to authenticated;
 
 -- Interne hjelpefunksjoner skal ikke kalles direkte av klienter.
 revoke execute on function evaluate_workout_tasks(uuid), workout_task_met(jsonb, uuid, date, date, boolean) from public, anon, authenticated;
