@@ -84,6 +84,16 @@ describe("roller", () => {
     expect(rows[0].role).toBe("participant");
   });
 
+  it("en ny bruker som blir med via lenken, vises i Gjengen-lista for arrangøren", async () => {
+    const ny = await createUser(db, "Lenke Lise");
+    await db.admin.query("delete from profiles where id = $1", [ny]); // som om profil-triggeren ikke hadde kjørt
+    await asUser(db, ny, (q) => q("select join_trip($1)", [code]));
+    // Samme spørring som Gjengen-siden: trip_members med profiles.
+    const { rows } = await asUser(db, arr, (q) => q(
+      "select m.user_id, p.display_name from trip_members m left join profiles p on p.id = m.user_id where m.trip_id = $1", [trip]));
+    expect(rows).toContainEqual({ user_id: ny, display_name: "Lenke Lise" });
+  });
+
   it("en arrangør som bruker lenken igjen, forblir arrangør", async () => {
     await asUser(db, arr, (q) => q("select join_trip($1)", [code]));
     const { rows } = await db.admin.query("select role from trip_members where trip_id = $1 and user_id = $2", [trip, arr]);

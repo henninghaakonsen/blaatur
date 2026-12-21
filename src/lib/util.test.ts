@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { osloToUtc, safeNext } from "./util";
+import { osloToUtc, pickNext, safeNext } from "./util";
 
 describe("safeNext (redirect etter innlogging)", () => {
   it.each(["/tur/123", "/profil?strava=koblet", "/a?b=//c"])("slipper gjennom relativ sti %s", (p) => {
@@ -25,5 +25,21 @@ describe("osloToUtc", () => {
   });
   it("tolker sommertid som UTC+2", () => {
     expect(osloToUtc("2027-07-15T18:00").toISOString()).toBe("2027-07-15T16:00:00.000Z");
+  });
+});
+
+describe("pickNext (invitasjonen huskes gjennom innloggingen)", () => {
+  it("bruker cookien når Supabase sendte brukeren tilbake uten ?next=", () => {
+    expect(pickNext(null, encodeURIComponent("/bli-med/abc123"))).toBe("/bli-med/abc123");
+  });
+
+  it("foretrekker ?next= når den finnes", () => {
+    expect(pickNext("/tur/1", "/bli-med/abc123")).toBe("/tur/1");
+  });
+
+  it("avviser farlige mål også fra cookien", () => {
+    expect(pickNext(null, encodeURIComponent("//evil.com"))).toBe("/");
+    expect(pickNext(null, "%E0%A4%A")).toBe("/");
+    expect(pickNext(null, null)).toBe("/");
   });
 });
