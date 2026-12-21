@@ -4,7 +4,7 @@ PWA for en vennegjeng: arrangørene planlegger en hemmelig tur, deltakerne trene
 Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Hostes på Vercel.
 
 ## Roller
-- **Arrangør**: ser og redigerer plan, pakkeliste og hint, og styrer invitasjoner.
+- **Arrangør**: ser og redigerer plan, pakkeliste og hint, deler deltakerlenken og gjør andre til arrangør under Gjengen. Det finnes ingen arrangørlenke.
 - **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
 Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_init.sql`), ikke bare i UI.
 

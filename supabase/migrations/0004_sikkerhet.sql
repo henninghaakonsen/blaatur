@@ -79,10 +79,43 @@ drop trigger if exists trip_members_immutable_keys on trip_members;
 create trigger trip_members_immutable_keys before update on trip_members
   for each row execute function trip_members_immutable_keys();
 
--- 5. Indeks for RLS-sjekken på fullføringer --------------------------------------
+-- 5. Ingen arrangørlenke --------------------------------------------------------
+-- En lenke som gjør alle som åpner den til arrangør, er for lett å dele med feil folk.
+-- Alle blir med som deltakere, og en arrangør gjør andre til arrangør i appen (Gjengen).
+-- Eksisterende arrangørkoder blir liggende (ingen rader slettes), men virker ikke lenger.
+create or replace function join_trip(p_code text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare inv trip_invites;
+begin
+  if auth.uid() is null then raise exception 'ikke innlogget'; end if;
+  perform ensure_profile();
+  select * into inv from trip_invites where code = lower(trim(p_code)) and role = 'participant';
+  if not found then raise exception 'ugyldig kode'; end if;
+  insert into trip_members (trip_id, user_id, role) values (inv.trip_id, auth.uid(), 'participant')
+  on conflict (trip_id, user_id) do nothing;
+  return inv.trip_id;
+end $$;
+
+create or replace function create_trip(p_name text, p_starts_on date, p_ends_on date)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare t uuid;
+begin
+  if auth.uid() is null then raise exception 'ikke innlogget'; end if;
+  perform ensure_profile();
+  insert into trips (name, starts_on, ends_on, created_by)
+  values (p_name, p_starts_on, p_ends_on, auth.uid())
+  returning id into t;
+  insert into trip_members (trip_id, user_id, role) values (t, auth.uid(), 'organizer');
+  insert into trip_invites (trip_id, role) values (t, 'participant');
+  return t;
+end $$;
+grant execute on function create_trip(text, date, date), join_trip(text) to authenticated;
+
+-- 6. Indeks for RLS-sjekken på fullføringer --------------------------------------
 create index if not exists task_completions_user_id_idx on task_completions (user_id);
 
 -- Angre (kjøres for hånd ved behov, i denne rekkefølgen):
+--   join_trip og create_trip: kjør definisjonene fra 0003 på nytt for å slå på arrangørlenken igjen.
 --   drop trigger if exists trip_members_immutable_keys on trip_members;
 --   drop function if exists trip_members_immutable_keys();
 --   drop trigger if exists trip_members_keep_one_organizer on trip_members;

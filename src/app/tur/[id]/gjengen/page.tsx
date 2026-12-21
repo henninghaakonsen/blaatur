@@ -19,6 +19,9 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
   const { data: invites } = isOrganizer
     ? await supabase.from("trip_invites").select("code, role").eq("trip_id", id)
     : { data: [] as { code: string; role: string }[] };
+  const participantInvite = invites?.find((i) => i.role === "participant");
+  const organizerCount = (members ?? []).filter((m) => m.role === "organizer").length;
+  const lastOrganizer = isOrganizer && organizerCount <= 1;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
 
@@ -51,19 +54,16 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
         <>
           <section className="card flex flex-col gap-4">
             <h2 className="h2">Invitasjoner</h2>
-            {(["participant", "organizer"] as const).map((role) => {
-              const inv = invites?.find((i) => i.role === role);
-              if (!inv) return null;
-              return (
-                <div key={role}>
-                  <p className="label">{role === "participant" ? "Lenke for deltakere" : "Lenke for medarrangører (gir tilgang til alt!)"}</p>
-                  <div className="flex gap-2">
-                    <CopyLink url={`${origin}/bli-med/${inv.code}`} />
-                    <form action={rotateInvite.bind(null, id, role)}><button className="btn-ghost" title="Lag ny lenke, den gamle slutter å virke">Ny</button></form>
-                  </div>
+            {participantInvite && (
+              <div>
+                <p className="label">Lenke for deltakere</p>
+                <div className="flex gap-2">
+                  <CopyLink url={`${origin}/bli-med/${participantInvite.code}`} />
+                  <form action={rotateInvite.bind(null, id)}><button className="btn-ghost" title="Lag ny lenke, den gamle slutter å virke">Ny</button></form>
                 </div>
-              );
-            })}
+              </div>
+            )}
+            <p className="muted text-sm">Alle blir med som deltakere. Vil du ha med en medarrangør, trykker du «Gjør til arrangør» på personen i lista over.</p>
           </section>
 
           <section className="card">
@@ -80,9 +80,13 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
         </>
       )}
 
-      <form action={removeMember.bind(null, id, user.id)} className="text-center">
-        <button className="muted underline hover:text-red-600">Forlat turen</button>
-      </form>
+      {lastOrganizer ? (
+        <p className="muted text-center text-sm">Du er eneste arrangør. Gjør noen andre til arrangør før du forlater turen.</p>
+      ) : (
+        <form action={removeMember.bind(null, id, user.id)} className="text-center">
+          <button className="muted underline hover:text-red-600">Forlat turen</button>
+        </form>
+      )}
     </>
   );
 }

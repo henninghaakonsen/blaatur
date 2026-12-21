@@ -94,9 +94,10 @@ export async function updateTrip(tripId: string, f: FormData) {
   }).eq("id", tripId);
   check(error);
 }
-export async function rotateInvite(tripId: string, role: "organizer" | "participant") {
+// Bare deltakerlenker. Medarrangører utnevnes av en arrangør i Gjengen (setMemberRole).
+export async function rotateInvite(tripId: string) {
   const { supabase } = await db();
-  check((await supabase.rpc("rotate_invite", { p_trip: tripId, p_role: role })).error);
+  check((await supabase.rpc("rotate_invite", { p_trip: tripId, p_role: "participant" })).error);
 }
 export async function setMemberRole(tripId: string, userId: string, role: "organizer" | "participant") {
   const { supabase } = await db();
