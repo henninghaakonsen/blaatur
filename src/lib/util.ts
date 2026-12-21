@@ -1,6 +1,14 @@
 /** Bare tillat relative stier for redirect etter innlogging. */
 export function safeNext(next: string | null | undefined) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/";
+  // Nettlesere tolker «/\\evil.com» som «//evil.com», og kontrolltegn kan lure parseren. Avvis begge.
+  if (/[\\\u0000-\u001f]/.test(next)) return "/";
+  try {
+    const base = "http://blatur.invalid";
+    return new URL(next, base).origin === base ? next : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export function km(m: number | string) {

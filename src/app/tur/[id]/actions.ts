@@ -70,8 +70,10 @@ export async function deleteHint(id: string) {
 // ---- Trening ----
 export async function addManualWorkout(f: FormData) {
   const { supabase, user } = await db();
-  const distanceKm = Number(String(f.get("distance_km") ?? "0").replace(",", ".")) || 0;
-  const minutes = Number(f.get("minutes") ?? 0) || 0;
+  // Samme grenser som i databasen (0004): ingen negative eller urealistiske verdier på topplista.
+  const clamp = (v: number, max: number) => (Number.isFinite(v) ? Math.min(Math.max(v, 0), max) : 0);
+  const distanceKm = clamp(Number(String(f.get("distance_km") ?? "0").replace(",", ".")), 1000);
+  const minutes = clamp(Number(f.get("minutes") ?? 0), 7 * 24 * 60);
   const date = str(f, "date") ?? new Date().toISOString().slice(0, 10);
   const { error } = await supabase.from("workouts").insert({
     user_id: user.id, source: "manual", sport_type: str(f, "sport_type") ?? "Workout", name: str(f, "name") ?? "",

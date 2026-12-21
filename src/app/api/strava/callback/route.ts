@@ -13,12 +13,19 @@ export async function GET(request: NextRequest) {
   const granted = (sp.get("scope") ?? "").split(",");
   if (!STRAVA_SCOPE.split(",").every((s) => granted.includes(s))) return back("mangler-tilgang");
 
-  const t = await exchangeCode(sp.get("code")!);
+  let t: Awaited<ReturnType<typeof exchangeCode>>;
+  try {
+    t = await exchangeCode(sp.get("code")!);
+  } catch (e) {
+    console.error("Strava token-utveksling feilet", e);
+    return back("feil");
+  }
+  if (!t.athlete?.id) return back("feil");
   const admin = createAdminClient();
   // Én Strava-konto kan bare være koblet til én bruker.
-  await admin.from("strava_accounts").delete().eq("athlete_id", t.athlete!.id).neq("user_id", user.id);
+  await admin.from("strava_accounts").delete().eq("athlete_id", t.athlete.id).neq("user_id", user.id);
   const { error } = await admin.from("strava_accounts").upsert({
-    user_id: user.id, athlete_id: t.athlete!.id, access_token: t.access_token, refresh_token: t.refresh_token,
+    user_id: user.id, athlete_id: t.athlete.id, access_token: t.access_token, refresh_token: t.refresh_token,
     expires_at: new Date(t.expires_at * 1000).toISOString(),
   });
   if (error) return back("feil");

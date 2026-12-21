@@ -70,11 +70,21 @@ export async function syncActivity(userId: string, activityId: number) {
   if (!token) return null;
   const { status, data } = await stravaGet<StravaActivity>(token, `/activities/${activityId}`);
   if (!data || isPrivate(data)) {
-    if (status === 404 || status === 403 || (data && isPrivate(data))) await admin.from("workouts").delete().eq("strava_id", activityId);
+    if (status === 404 || status === 403 || (data && isPrivate(data))) {
+      await admin.from("workouts").delete().eq("strava_id", activityId).eq("user_id", userId);
+    }
     return null;
   }
   await admin.from("workouts").upsert(toRow(userId, data), { onConflict: "strava_id" });
   return data;
+}
+
+/** Sjekker om brukeren fortsatt har gitt appen tilgang hos Strava. */
+export async function stillAuthorized(userId: string) {
+  const token = await getAccessToken(userId).catch(() => null);
+  if (!token) return false;
+  const { status } = await stravaGet<unknown>(token, "/athlete");
+  return status !== 401;
 }
 
 /** Henter historikk etter en dato (brukes rett etter tilkobling). */
