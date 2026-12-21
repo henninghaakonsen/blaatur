@@ -68,7 +68,7 @@ Alle variablene settes i Vercel → Settings → Environment Variables (Producti
 | `SUPABASE_SERVICE_ROLE_KEY` | Hemmelig. Brukes kun på server (webhook, varsler) |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Fra strava.com/settings/api («Client ID» og «Client Secret»). Uten dem viser «Koble til Strava» en feilmelding |
 | `STRAVA_VERIFY_TOKEN` | Valgfri tilfeldig streng |
-| `STRAVA_SUBSCRIPTION_ID` | Fra webhook-registreringen |
+| `STRAVA_SUBSCRIPTION_ID` | Valgfri. Id fra webhook-registreringen. Er den satt, ignoreres hendelser fra andre abonnementer. Uten den virker synken likevel, fordi appen spør Strava om hver aktivitet før den lagres eller slettes |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |
 | `CRON_SECRET` | Tilfeldig streng, Vercel sender den til cron-ruta |
 | `DEMO_SECRET` | Valgfri. Hemmelig sti til demoen (minst 16 tegn). Uten den er demoen av i produksjon |
