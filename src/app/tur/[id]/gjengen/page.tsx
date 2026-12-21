@@ -16,10 +16,9 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
   const { supabase, user, trip, isOrganizer } = await getTripContext(id);
   const { data: members } = await supabase.from("trip_members").select("user_id, role, profiles(display_name, avatar_url)")
     .eq("trip_id", id).order("joined_at").returns<Member[]>();
-  const { data: invites } = isOrganizer
-    ? await supabase.from("trip_invites").select("code, role").eq("trip_id", id)
-    : { data: [] as { code: string; role: string }[] };
-  const participantInvite = invites?.find((i) => i.role === "participant");
+  const { data: participantInvite } = isOrganizer
+    ? await supabase.from("trip_invites").select("code").eq("trip_id", id).maybeSingle()
+    : { data: null };
   const organizerCount = (members ?? []).filter((m) => m.role === "organizer").length;
   const lastOrganizer = isOrganizer && organizerCount <= 1;
   const h = await headers();

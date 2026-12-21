@@ -1,5 +1,5 @@
 // Regler for oppgaver som løses automatisk fra treningsøkter.
-// Samme logikk finnes i databasen (workout_task_met i 0002_sidequests.sql); denne brukes i demoen og til tekst.
+// Samme logikk finnes i databasen (workout_task_met i 0003_sidequests.sql); denne brukes i demoen og til tekst.
 import { SPORT_LABELS } from "@/lib/util";
 
 export type WorkoutCriteria = {

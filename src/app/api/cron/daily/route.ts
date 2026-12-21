@@ -23,12 +23,12 @@ async function weeklySummaries() {
   const today = new Date().toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data: sqs } = await admin.from("sidequests")
-    .select("id, title, starts_on, ends_on, published, show_distance_board, trips(id, name, starts_on), sidequest_tasks(rule)")
+    .select("id, title, starts_on, ends_on, published, trips(id, name, starts_on), sidequest_tasks(rule)")
     .eq("published", true).lte("starts_on", today)
-    .returns<(Pick<Sidequest, "id" | "title" | "starts_on" | "ends_on" | "published" | "show_distance_board">
+    .returns<(Pick<Sidequest, "id" | "title" | "starts_on" | "ends_on" | "published">
       & { trips: { id: string; name: string; starts_on: string }; sidequest_tasks: { rule: Task["rule"] }[] })[]>();
   // Ukesoppsummering for sidequests der treningsøkter teller (minst én oppgave løses av økter).
-  const active = (sqs ?? []).filter((s) => usesWorkouts(s, s.sidequest_tasks) && isActive(s, s.trips.starts_on, today));
+  const active = (sqs ?? []).filter((s) => usesWorkouts(s.sidequest_tasks) && isActive(s, s.trips.starts_on, today));
   for (const sq of active) {
     const t = sq.trips;
     const { data: members } = await admin.from("trip_members").select("user_id, profiles(display_name, share_strava)").eq("trip_id", t.id)

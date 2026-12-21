@@ -1,5 +1,6 @@
--- Sidequests: valgfrie utfordringer per tur. Turen er hovedsaken.
--- En sidequest er en samling oppgaver. En oppgave løses manuelt (kryss av) eller automatisk fra treningsøkter.
+-- Blåtur 3/4: sidequests, utfordringer fram mot turen. Turen er hovedsaken.
+-- En sidequest har oppgaver med poeng. En oppgave klares enten ved at hver deltaker krysser av selv (rule = 'manual'),
+-- eller automatisk av treningsøkter (rule = 'workout'). Trening er altså én oppgavetype, ikke en egen sidequest-type.
 
 create table if not exists sidequests (
   id uuid primary key default gen_random_uuid(),
@@ -9,8 +10,6 @@ create table if not exists sidequests (
   emoji text not null default '⭐',
   starts_on date not null default current_date,
   ends_on date,                               -- null = til dagen før turen
-  show_distance_board boolean not null default false, -- km-toppliste og feed (treningssidequests)
-  config jsonb not null default '{}',         -- f.eks. { "weekly_goal_km": 20 }
   published boolean not null default true,
   sort integer not null default 0,
   created_at timestamptz not null default now()
@@ -40,6 +39,8 @@ create table if not exists task_completions (
   completed_at timestamptz not null default now(),
   primary key (task_id, user_id)
 );
+
+create index if not exists task_completions_user_id_idx on task_completions (user_id);
 
 create or replace function task_trip(t uuid) returns uuid
 language sql stable security definer set search_path = public as $$
@@ -80,21 +81,6 @@ create policy "fullført: kryss av manuelle" on task_completions for insert with
   and exists (select 1 from sidequest_tasks k where k.id = task_id and k.rule = 'manual' and sidequest_visible(k.sidequest_id)));
 drop policy if exists "fullført: angre egne manuelle" on task_completions;
 create policy "fullført: angre egne manuelle" on task_completions for delete using (user_id = auth.uid() and source = 'manual');
-
--- Flytt dagens treningsoppsett over til en treningssidequest per tur (bare turer som ikke har noen sidequest ennå,
--- så det er trygt å kjøre flere ganger). Kolonnene trips.training_starts_on og trips.weekly_goal_km blir stående
--- ubrukt i stedet for å slettes: da kan ingen data forsvinne.
-do $$ begin
-  if exists (select 1 from information_schema.columns
-             where table_schema = 'public' and table_name = 'trips' and column_name = 'training_starts_on') then
-    insert into sidequests (trip_id, title, description, emoji, starts_on, ends_on, show_distance_board, config)
-    select t.id, 'Kom i form', 'Tren mot turen. Økter fra Strava og manuelle økter teller.', '🏃',
-           t.training_starts_on, t.starts_on - 1, true,
-           case when t.weekly_goal_km is null then '{}'::jsonb else jsonb_build_object('weekly_goal_km', t.weekly_goal_km) end
-    from trips t
-    where not exists (select 1 from sidequests s where s.trip_id = t.id);
-  end if;
-end $$;
 
 -- Automatisk løsning av treningsoppgaver ------------------------------------
 -- Sjekker om en brukers økter oppfyller kriteriene, eventuelt bare med manuelle økter.
@@ -191,7 +177,6 @@ language sql stable security invoker set search_path = public as $$
   order by 4 desc, 5 desc, 2;
 $$;
 
-drop function if exists trip_leaderboard(uuid, timestamptz);
 create or replace function sidequest_distance(p_sidequest uuid, p_from timestamptz default null)
 returns table (user_id uuid, display_name text, avatar_url text, distance_m numeric, moving_time_s bigint, workouts bigint)
 language sql stable security invoker set search_path = public as $$
@@ -208,23 +193,9 @@ language sql stable security invoker set search_path = public as $$
   group by p.id, p.display_name, p.avatar_url
   order by 4 desc, 5 desc;
 $$;
-grant execute on function sidequest_points, sidequest_distance to authenticated;
+grant execute on function sidequest_points(uuid), sidequest_distance(uuid, timestamptz) to authenticated;
 
--- create_trip uten treningsfelt
-drop function if exists create_trip(text, date, date, date);
-create or replace function create_trip(p_name text, p_starts_on date, p_ends_on date)
-returns uuid language plpgsql security definer set search_path = public as $$
-declare t uuid;
-begin
-  if auth.uid() is null then raise exception 'ikke innlogget'; end if;
-  insert into trips (name, starts_on, ends_on, created_by)
-  values (p_name, p_starts_on, p_ends_on, auth.uid())
-  returning id into t;
-  insert into trip_members (trip_id, user_id, role) values (t, auth.uid(), 'organizer');
-  insert into trip_invites (trip_id, role) values (t, 'participant'), (t, 'organizer');
-  return t;
-end $$;
-grant execute on function create_trip(text, date, date) to authenticated;
-
--- Interne hjelpefunksjoner skal ikke kalles direkte av klienter.
-revoke execute on function evaluate_workout_tasks(uuid), workout_task_met(jsonb, uuid, date, date, boolean) from public, anon, authenticated;
+-- Interne funksjoner skal ikke kalles direkte fra appen.
+revoke execute on function evaluate_workout_tasks(uuid), workout_task_met(jsonb, uuid, date, date, boolean),
+  workouts_changed(), tasks_changed() from public, anon, authenticated;
+revoke execute on function sidequest_points(uuid), sidequest_distance(uuid, timestamptz) from public, anon;

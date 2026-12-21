@@ -14,7 +14,7 @@ export function friendlyDbError(error: DbError): string {
   }
   // Brukeren logget inn før migreringene ble kjørt, og mangler derfor profil.
   if (code === "23503" && /profiles/.test(text)) {
-    return "Profilen din mangler i databasen. Kjør migrering 0003_backfill_profiles.sql i Supabase og prøv igjen.";
+    return "Profilen din mangler i databasen. Kjør migrering 0004_profiler_for_eksisterende_brukere.sql i Supabase og prøv igjen.";
   }
   if (code === "23514") return "Sluttdatoen må være samme dag som eller etter startdatoen.";
   if (/ikke innlogget/i.test(text)) return "Du må være logget inn for å gjøre dette.";

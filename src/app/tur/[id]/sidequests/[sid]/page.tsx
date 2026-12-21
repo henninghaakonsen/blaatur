@@ -143,7 +143,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         </ol>
       </section>
 
-      {usesWorkouts(sq, tasks ?? []) && <Distance sq={sq} tripId={id} userId={user.id} period={period} until={until} />}
+      {usesWorkouts(tasks ?? []) && <Distance sq={sq} tripId={id} userId={user.id} period={period} until={until} />}
     </>
   );
 }

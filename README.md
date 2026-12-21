@@ -6,13 +6,13 @@ Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Ho
 ## Roller
 - **Arrangør**: ser og redigerer plan, pakkeliste og hint, deler deltakerlenken og gjør andre til arrangør under Gjengen. Det finnes ingen arrangørlenke.
 - **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
-Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_init.sql`), ikke bare i UI.
+Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_turer.sql`), ikke bare i UI.
 
 ## Sidequests
 Turen er hovedsaken. Arrangørene kan legge til **sidequests**: utfordringer fram mot turen (trening, ferdigheter, hva som helst).
 En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening**
 (f.eks. «løp 10 km på én tur» eller «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn
-(trigger på `workouts`, se `supabase/migrations/0002_sidequests.sql`). Sidequests kan også vise km-toppliste og treningsfeed.
+(trigger på `workouts`, se `supabase/migrations/0003_sidequests.sql`). Har en sidequest treningsoppgaver, viser den også km-liste og økter.
 
 ## Demo
 `/demo` viser hele konseptet med oppdiktede data, uten innlogging, Supabase eller Strava. Alt lagres bare i nettleseren.
@@ -32,9 +32,11 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    npx supabase db push --remote --dry-run   # viser hva som vil kjøres
    npx supabase db push --remote
    ```
-   Migreringene er idempotente (bare `if not exists`, `create or replace` og `drop … if exists` på policyer og funksjoner),
-   så det går fint selv om noen av dem allerede er limt inn i SQL-editoren. Ingen migrering sletter tabeller, kolonner eller rader.
-   Nye migreringer skal følge samme regel.
+   Migreringene: `0001_turer` (profiler, turer, roller, plan, pakkeliste, hint, varsler), `0002_trening` (økter og Strava),
+   `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter) og `0004_profiler_for_eksisterende_brukere` (bare data).
+   Regler: migreringene er idempotente (`if not exists`, `create or replace`, `drop … if exists` på policyer og triggere).
+   **Når en migrering har kjørt i Supabase, endres den aldri.** Endringer kommer som nye filer (`0005_…`), og de er additive:
+   ingen drop av tabeller, kolonner eller data. `npm run test:integration` kjører alle migreringene to ganger.
    - Google Cloud Console → APIs & Services → Credentials → OAuth client ID (type *Web application*):
      - Authorized JavaScript origins: `https://<domene>`
      - Authorized redirect URIs: `https://<prosjekt-ref>.supabase.co/auth/v1/callback` (Supabase sin, ikke appens)
@@ -42,10 +44,7 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    - Supabase → Authentication → Sign In / Providers → Google: slå på, lim inn Client ID og Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL = `https://<domene>`,
      Redirect URLs: `https://<domene>/**` (og `http://localhost:3000/**` for lokal utvikling).
-   `0004_sikkerhet.sql` gjør det mulig å slette kontoer, stopper urealistiske manuelle økter og sørger for at en tur
-   alltid har minst én arrangør. Nye sjekker er `not valid`, så gamle rader stopper ikke migreringen.
-   Uten `CRON_SECRET` svarer cron-ruta 401, så den må være satt i Vercel.
-   Logget noen inn før migreringene ble kjørt, mangler de profil. `0003_backfill_profiles.sql` lager manglende profiler.
+   Logget noen inn før migreringene ble kjørt, mangler de profil. `0004` lager manglende profiler.
    Får du «Databasen er ikke satt opp ennå» når du oppretter en tur, mangler migreringene. Kjørte du dem nettopp,
    last schema-cachen på nytt: SQL-editor → `notify pgrst, 'reload schema';`.
    Havner du på en side på `…supabase.co/auth/v1/authorize` med en JSON-feil, er Google-provideren ikke slått på
@@ -70,6 +69,23 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
 | `STRAVA_SUBSCRIPTION_ID` | Fra webhook-registreringen |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |
 | `CRON_SECRET` | Tilfeldig streng, Vercel sender den til cron-ruta |
+| `DEMO_SECRET` | Valgfri. Hemmelig sti til demoen (minst 16 tegn). Uten den er demoen av i produksjon |
+
+## Demo (bare for utviklere)
+Demoen med oppdiktede data ligger ikke åpent. Sett `DEMO_SECRET` i Vercel til en lang, tilfeldig streng
+(minst 16 tegn, bare bokstaver, tall, `-` og `_`, f.eks. `openssl rand -hex 16`). Demoen ligger da på `https://<domene>/<DEMO_SECRET>`.
+`/demo` gir 404 i produksjon, og uten `DEMO_SECRET` er demoen av. Lokalt med `npm run dev` virker `/demo` som før.
+Siden har `noindex` og sender ingen referrer, så adressen lekker ikke via søkemotorer eller lenker.
+
+## Tester
+```sh
+npm test                    # enhetstester (raske, ingen database)
+npm run test:integration    # migreringer, RLS og roller mot Postgres i Docker (Testcontainers)
+```
+Integrasjonstestene starter en Postgres 16-container satt opp som Supabase (auth-skjema, roller, pgcrypto i `extensions`)
+og kjører alle migreringene i `supabase/migrations`. Har du ikke Docker, kan du peke på en tom database med
+`TEST_DATABASE_URL=postgres://…`. I GitHub Actions kjøres enhetstestene alltid, og integrasjonstestene når migreringer
+eller tester endres, på main og ved manuell kjøring.
 
 ## Lokalt
 ```sh
