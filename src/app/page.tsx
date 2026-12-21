@@ -5,7 +5,8 @@ import { Empty, Mountains } from "@/components/ui";
 import { GoogleLogin } from "@/components/google-login";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
-import { createTrip, joinTrip } from "./actions";
+import { joinTrip } from "./actions";
+import { CreateTripForm } from "@/components/create-trip-form";
 import { daysUntil, fmtDate, safeNext } from "@/lib/util";
 
 export default function Home(props: PageProps<"/">) {
@@ -106,15 +107,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-sun-300/60 text-xl transition group-open:rotate-45">+</span>
           <span className="h2">Arranger en ny tur</span>
         </summary>
-        <form action={createTrip} className="mt-4 grid gap-3">
-          <div><label className="label">Navn</label><input name="name" required defaultValue="Blåtur 2027" className="input" /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Fra</label><input type="date" name="starts_on" required defaultValue="2027-09-16" className="input" /></div>
-            <div><label className="label">Til</label><input type="date" name="ends_on" required defaultValue="2027-09-19" className="input" /></div>
-          </div>
-          <button className="btn">Opprett tur</button>
-          <p className="muted">Du blir arrangør. Etterpå får du én lenke til deltakere og én til medarrangører, og kan legge til sidequests.</p>
-        </form>
+        <CreateTripForm />
       </details>
 
       <section className="card">
