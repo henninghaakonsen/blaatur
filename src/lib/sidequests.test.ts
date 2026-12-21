@@ -21,12 +21,12 @@ describe("isActive", () => {
 
 describe("usesWorkouts (trening er en oppgavetype)", () => {
   it("er sann når minst én oppgave løses av økter", () => {
-    expect(usesWorkouts({ show_distance_board: false }, [{ rule: "manual" }, { rule: "workout" }])).toBe(true);
+    expect(usesWorkouts([{ rule: "manual" }, { rule: "workout" }])).toBe(true);
   });
   it("er usann for en sidequest med bare avkrysningsoppgaver", () => {
-    expect(usesWorkouts({ show_distance_board: false }, [{ rule: "manual" }])).toBe(false);
+    expect(usesWorkouts([{ rule: "manual" }])).toBe(false);
   });
-  it("beholder treningsdelen for gamle sidequests med flagget", () => {
-    expect(usesWorkouts({ show_distance_board: true }, [])).toBe(true);
+  it("er usann for en sidequest uten oppgaver", () => {
+    expect(usesWorkouts([])).toBe(false);
   });
 });

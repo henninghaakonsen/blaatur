@@ -19,7 +19,7 @@ beforeAll(async () => {
     await q("insert into hints (trip_id, body, publish_at) values ($1, 'Ta med badetøy', now() - interval '1 day'), ($1, 'Nordlys', now() + interval '30 days')", [id]);
     return id;
   });
-  code = (await db.admin.query("select code from trip_invites where trip_id = $1 and role = 'participant'", [trip])).rows[0].code;
+  code = (await db.admin.query("select code from trip_invites where trip_id = $1", [trip])).rows[0].code;
   await asUser(db, delt, (q) => q("select join_trip($1)", [code]));
 });
 
@@ -76,13 +76,25 @@ describe("hemmeligheter for deltakere", () => {
 });
 
 describe("roller", () => {
-  it("alle blir med som deltaker, og gamle arrangørkoder virker ikke", async () => {
-    const legacy = (await db.admin.query("insert into trip_invites (trip_id, role) values ($1, 'organizer') returning code", [trip])).rows[0].code;
+  it("alle blir med som deltaker via lenken, og en ugyldig kode avvises", async () => {
     const ny = await createUser(db, "Ny Nils");
-    await expect(asUser(db, ny, (q) => q("select join_trip($1)", [legacy]))).rejects.toThrow(/ugyldig kode/);
+    await expect(asUser(db, ny, (q) => q("select join_trip('finnesikke123')"))).rejects.toThrow(/ugyldig kode/);
     await asUser(db, ny, (q) => q("select join_trip($1)", [code]));
     const { rows } = await db.admin.query("select role from trip_members where trip_id = $1 and user_id = $2", [trip, ny]);
     expect(rows[0].role).toBe("participant");
+  });
+
+  it("en arrangør som bruker lenken igjen, forblir arrangør", async () => {
+    await asUser(db, arr, (q) => q("select join_trip($1)", [code]));
+    const { rows } = await db.admin.query("select role from trip_members where trip_id = $1 and user_id = $2", [trip, arr]);
+    expect(rows[0].role).toBe("organizer");
+  });
+
+  it("en bruker uten profil (logget inn før migreringene) kan likevel opprette tur", async () => {
+    const gammel = await createUser(db, "Gammel Gunnar");
+    await db.admin.query("delete from profiles where id = $1", [gammel]);
+    const id = await asUser(db, gammel, async (q) => (await q("select create_trip('Tur', '2027-12-01', '2027-12-02') as id")).rows[0].id);
+    expect(id).toBeTruthy();
   });
 
   it("en deltaker kan ikke gjøre seg selv til arrangør", async () => {
@@ -115,9 +127,11 @@ describe("roller", () => {
       .rejects.toThrow(/bare endre rollen/);
   });
 
-  it("arrangøren kan lage ny deltakerlenke (pgcrypto i extensions, som på Supabase)", async () => {
-    const { rows } = await asUser(db, arr, (q) => q("select rotate_invite($1, 'participant') as code", [trip]));
+  it("arrangøren kan lage ny deltakerlenke, og den gamle slutter å virke", async () => {
+    const { rows } = await asUser(db, arr, (q) => q("select rotate_invite($1) as code", [trip]));
     expect(rows[0].code).toMatch(/^[0-9a-f]{12}$/);
+    const ny = await createUser(db, "Sen Siri");
+    await expect(asUser(db, ny, (q) => q("select join_trip($1)", [code]))).rejects.toThrow(/ugyldig kode/);
     code = rows[0].code;
   });
 });

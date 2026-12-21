@@ -70,7 +70,7 @@ export async function deleteHint(id: string) {
 // ---- Trening ----
 export async function addManualWorkout(f: FormData) {
   const { supabase, user } = await db();
-  // Samme grenser som i databasen (0004): ingen negative eller urealistiske verdier på topplista.
+  // Samme grenser som i databasen (0002_trening): ingen negative eller urealistiske verdier på topplista.
   const clamp = (v: number, max: number) => (Number.isFinite(v) ? Math.min(Math.max(v, 0), max) : 0);
   const distanceKm = clamp(Number(String(f.get("distance_km") ?? "0").replace(",", ".")), 1000);
   const minutes = clamp(Number(f.get("minutes") ?? 0), 7 * 24 * 60);
@@ -94,10 +94,10 @@ export async function updateTrip(tripId: string, f: FormData) {
   }).eq("id", tripId);
   check(error);
 }
-// Bare deltakerlenker. Medarrangører utnevnes av en arrangør i Gjengen (setMemberRole).
+// Turen har én deltakerlenke. Medarrangører utnevnes av en arrangør i Gjengen (setMemberRole).
 export async function rotateInvite(tripId: string) {
   const { supabase } = await db();
-  check((await supabase.rpc("rotate_invite", { p_trip: tripId, p_role: "participant" })).error);
+  check((await supabase.rpc("rotate_invite", { p_trip: tripId })).error);
 }
 export async function setMemberRole(tripId: string, userId: string, role: "organizer" | "participant") {
   const { supabase } = await db();

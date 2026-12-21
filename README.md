@@ -6,13 +6,13 @@ Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Ho
 ## Roller
 - **Arrangør**: ser og redigerer plan, pakkeliste og hint, deler deltakerlenken og gjør andre til arrangør under Gjengen. Det finnes ingen arrangørlenke.
 - **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
-Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_init.sql`), ikke bare i UI.
+Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_turer.sql`), ikke bare i UI.
 
 ## Sidequests
 Turen er hovedsaken. Arrangørene kan legge til **sidequests**: utfordringer fram mot turen (trening, ferdigheter, hva som helst).
 En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening**
 (f.eks. «løp 10 km på én tur» eller «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn
-(trigger på `workouts`, se `supabase/migrations/0002_sidequests.sql`). Sidequests kan også vise km-toppliste og treningsfeed.
+(trigger på `workouts`, se `supabase/migrations/0003_sidequests.sql`). Har en sidequest treningsoppgaver, viser den også km-liste og økter.
 
 ## Demo
 `/demo` viser hele konseptet med oppdiktede data, uten innlogging, Supabase eller Strava. Alt lagres bare i nettleseren.
@@ -32,9 +32,11 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    npx supabase db push --remote --dry-run   # viser hva som vil kjøres
    npx supabase db push --remote
    ```
-   Migreringene er idempotente (bare `if not exists`, `create or replace` og `drop … if exists` på policyer og funksjoner),
-   så det går fint selv om noen av dem allerede er limt inn i SQL-editoren. Ingen migrering sletter tabeller, kolonner eller rader.
-   Nye migreringer skal følge samme regel.
+   Migreringene: `0001_turer` (profiler, turer, roller, plan, pakkeliste, hint, varsler), `0002_trening` (økter og Strava),
+   `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter) og `0004_profiler_for_eksisterende_brukere` (bare data).
+   Regler: migreringene er idempotente (`if not exists`, `create or replace`, `drop … if exists` på policyer og triggere).
+   **Når en migrering har kjørt i Supabase, endres den aldri.** Endringer kommer som nye filer (`0005_…`), og de er additive:
+   ingen drop av tabeller, kolonner eller data. `npm run test:integration` kjører alle migreringene to ganger.
    - Google Cloud Console → APIs & Services → Credentials → OAuth client ID (type *Web application*):
      - Authorized JavaScript origins: `https://<domene>`
      - Authorized redirect URIs: `https://<prosjekt-ref>.supabase.co/auth/v1/callback` (Supabase sin, ikke appens)
@@ -42,10 +44,7 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    - Supabase → Authentication → Sign In / Providers → Google: slå på, lim inn Client ID og Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL = `https://<domene>`,
      Redirect URLs: `https://<domene>/**` (og `http://localhost:3000/**` for lokal utvikling).
-   `0004_sikkerhet.sql` gjør det mulig å slette kontoer, stopper urealistiske manuelle økter og sørger for at en tur
-   alltid har minst én arrangør. Nye sjekker er `not valid`, så gamle rader stopper ikke migreringen.
-   Uten `CRON_SECRET` svarer cron-ruta 401, så den må være satt i Vercel.
-   Logget noen inn før migreringene ble kjørt, mangler de profil. `0003_backfill_profiles.sql` lager manglende profiler.
+   Logget noen inn før migreringene ble kjørt, mangler de profil. `0004` lager manglende profiler.
    Får du «Databasen er ikke satt opp ennå» når du oppretter en tur, mangler migreringene. Kjørte du dem nettopp,
    last schema-cachen på nytt: SQL-editor → `notify pgrst, 'reload schema';`.
    Havner du på en side på `…supabase.co/auth/v1/authorize` med en JSON-feil, er Google-provideren ikke slått på
