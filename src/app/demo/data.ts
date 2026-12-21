@@ -14,7 +14,7 @@ export type DemoTask = {
 };
 export type DemoShot = { id: string; to: string; from: string; reason: string; at: string; taken?: boolean };
 export type DemoNotification = { id: string; at: string; icon: string; text: string; by: string };
-export type DemoSidequest = { id: string; title: string; emoji: string; description: string; starts_on: string; ends_on: string; showDistance: boolean; published: boolean; weeklyGoalKm?: number };
+export type DemoSidequest = { id: string; title: string; emoji: string; description: string; starts_on: string; ends_on: string; published: boolean };
 export type DemoState = {
   role: Role;
   trip: { name: string; starts_on: string; ends_on: string };
@@ -132,8 +132,8 @@ export function initialState(): DemoState {
       { id: "k6", item: "Pass eller førerkort", category: "Annet", revealed: true },
     ],
     sidequests: [
-      { id: "s1", title: "Kom i form", emoji: "🏃", description: "Tren mot turen. Økter fra Strava løser oppgavene automatisk.", starts_on: dateOnly(-30), ends_on: "2027-09-15", showDistance: true, published: true, weeklyGoalKm: 20 },
-      { id: "s2", title: "Turferdigheter", emoji: "🪢", description: "Små ting som er greie å kunne på tur.", starts_on: dateOnly(-30), ends_on: "2027-09-15", showDistance: false, published: true },
+      { id: "s1", title: "Kom i form", emoji: "🏃", description: "Tren mot turen. Økter fra Strava løser oppgavene automatisk.", starts_on: dateOnly(-30), ends_on: "2027-09-15", published: true },
+      { id: "s2", title: "Turferdigheter", emoji: "🪢", description: "Små ting som er greie å kunne på tur.", starts_on: dateOnly(-30), ends_on: "2027-09-15", published: true },
     ],
     tasks: [
       { id: "t1", sidequestId: "s1", title: "Løp 10 km på én tur", points: 3, rule: "workout", criteria: { sports: ["Run"], min_km: 10 }, prizeShots: 2 },

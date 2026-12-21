@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getTripContext } from "@/lib/trip";
-import type { Completion, Sidequest, Task } from "@/lib/sidequests";
+import { usesWorkouts, type Completion, type Sidequest, type Task } from "@/lib/sidequests";
 import { Empty } from "@/components/ui";
 import { createSidequest } from "../actions";
 
@@ -14,13 +14,13 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
   const { supabase, user, trip, isOrganizer } = await getTripContext(id);
   const { data: sqs } = await supabase.from("sidequests").select("*").eq("trip_id", id).order("sort").order("created_at").returns<Sidequest[]>();
   const ids = (sqs ?? []).map((s) => s.id);
-  const { data: tasks } = await supabase.from("sidequest_tasks").select("id, sidequest_id, points").in("sidequest_id", ids).returns<Pick<Task, "id" | "sidequest_id" | "points">[]>();
+  const { data: tasks } = await supabase.from("sidequest_tasks").select("id, sidequest_id, points, rule").in("sidequest_id", ids).returns<Pick<Task, "id" | "sidequest_id" | "points" | "rule">[]>();
   const { data: mine } = await supabase.from("task_completions").select("task_id").eq("user_id", user.id).returns<Pick<Completion, "task_id">[]>();
   const done = new Set((mine ?? []).map((c) => c.task_id));
 
   return (
     <>
-      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen. Trening, ferdigheter eller noe helt annet.</p>
+      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser man av selv, andre løses automatisk av treningsøkter.</p>
       {!(sqs ?? []).length && <div className="card"><Empty icon="🚩">{isOrganizer ? "Ingen sidequests ennå. Lag den første under." : "Arrangørene har ikke laget noen sidequests ennå."}</Empty></div>}
       {(sqs ?? []).map((sq) => {
         const ts = (tasks ?? []).filter((t) => t.sidequest_id === sq.id);
@@ -36,7 +36,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="chip bg-fjord-50 text-fjord-700">✓ {d.length}/{ts.length} oppgaver · {d.reduce((a, t) => a + t.points, 0)} poeng</span>
-              {sq.show_distance_board && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">Trening</span>}
+              {usesWorkouts(sq, ts) && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">⚡ Økter teller</span>}
               {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>
           </Link>
@@ -51,15 +51,14 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
           <form action={createSidequest.bind(null, id)} className="mt-4 grid gap-3">
             <div className="grid grid-cols-[4.5rem_1fr] gap-3">
               <div><label className="label">Ikon</label><input name="emoji" defaultValue="⭐" className="input text-center" /></div>
-              <div><label className="label">Tittel</label><input name="title" required placeholder="F.eks. Kom i form" className="input" /></div>
+              <div><label className="label">Tittel</label><input name="title" required placeholder="F.eks. Kom i form eller Turferdigheter" className="input" /></div>
             </div>
             <div><label className="label">Beskrivelse</label><input name="description" className="input" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label">Fra</label><input type="date" name="starts_on" defaultValue={new Date().toISOString().slice(0, 10)} className="input" /></div>
               <div><label className="label">Til (tom = før turen)</label><input type="date" name="ends_on" max={trip.ends_on} className="input" /></div>
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="show_distance_board" /> Trening: vis km-toppliste og økter</label>
-            <div><label className="label">Ukesmål per person (km, valgfritt)</label><input name="weekly_goal_km" inputMode="decimal" className="input" /></div>
+            <p className="text-xs text-slate-600">Oppgavene legger du til etterpå. Velger du at en oppgave løses fra treningsøkter, får sidequesten også km-liste og økter.</p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked /> Synlig for deltakerne</label>
             <button className="btn">Opprett</button>
           </form>

@@ -216,6 +216,11 @@ function describeTask(t: DemoTask) {
   }
   return t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : "Kryss av selv når du har gjort det";
 }
+/** Trening er en oppgavetype: treningsdelen vises når minst én oppgave løses av økter. */
+function usesWorkouts(tasks: DemoTask[]) {
+  return tasks.some((t) => t.rule === "workout" || (t.rule === "recurring" && t.recurring?.source === "workout"));
+}
+
 function taskDone(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest) {
   if (t.rule === "manual") return s.manualDone.some((d) => d.taskId === t.id && d.userId === userId);
   if (t.rule === "recurring" && t.recurring) { const r = recurringProgress(s, t, userId, sq); return r.current >= r.times; }
@@ -348,7 +353,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
   const [form, setForm] = useState(false);
   return (
     <>
-      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen. Denne gangen trening og turferdigheter, neste gang kanskje noe helt annet.</p>
+      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser man av selv, andre løses automatisk av treningsøkter.</p>
       {s.sidequests.filter((x) => isOrg || x.published).map((sq) => {
         const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
         const done = tasks.filter((t) => taskDone(s, t, me, sq)).length;
@@ -365,7 +370,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="chip bg-fjord-50 text-fjord-700">✓ {done}/{tasks.length} oppgaver</span>
               {leader && leader.points > 0 && <span className="chip bg-sun-300/50 text-fjord-950">👑 {leader.p.name.split(" ")[0]} leder</span>}
-              {sq.showDistance && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">Strava</span>}
+              {usesWorkouts(tasks) && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">⚡ Økter teller</span>}
               {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>
           </button>
@@ -407,7 +412,6 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
   const [awardFor, setAwardFor] = useState<string | null>(null);
   const kb = useMemo(() => kmBoard(s, sq, kmPeriod === "week" ? monday() : undefined), [s, sq, kmPeriod]);
   const kmMax = Math.max(1, ...kb.map((r) => r.m));
-  const myWeekKm = kmBoard(s, sq, monday()).find((r) => r.p.id === me)!.m / 1000;
   const feed = s.workouts.filter((w) => w.started_at >= sq.starts_on).slice(0, 8);
 
   function simulate(x: (typeof SIM)[number]) {
@@ -455,7 +459,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
       )}
 
       <section className="card">
-        <SectionTitle title="Oppgaver" sub="Trening løses automatisk når økta kommer fra Strava" />
+        <SectionTitle title="Oppgaver" sub={usesWorkouts(tasks) ? "⚡-oppgaver løses automatisk når økta kommer fra Strava" : undefined} />
         <ul className="flex flex-col gap-2">
           {tasks.map((t) => {
             const done = taskDone(s, t, me, sq);
@@ -557,17 +561,8 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
         </ol>
       </section>
 
-      {sq.showDistance && (
+      {usesWorkouts(tasks) && (
         <>
-          {sq.weeklyGoalKm && (
-            <section className="card">
-              <div className="flex items-end justify-between">
-                <div><p className="eyebrow text-fjord-700">Ukesmålet ditt</p><p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-600">/ {sq.weeklyGoalKm} km</span></p></div>
-                <span className="text-3xl">{myWeekKm >= sq.weeklyGoalKm ? "🏆" : "🎯"}</span>
-              </div>
-              <div className="mt-3 h-3 overflow-hidden rounded-full bg-fjord-50"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${Math.min(100, (myWeekKm / sq.weeklyGoalKm) * 100)}%` }} /></div>
-            </section>
-          )}
           <section className="card">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="h2">Kilometer</h2>
@@ -654,7 +649,7 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
         <label className="block"><span className="label">Poeng</span><input name="points" type="number" min="0" defaultValue={initial?.points ?? 1} className="input bg-white" /></label>
       </div>
       <div className="flex rounded-full bg-white p-1 text-sm font-semibold">
-        {([["manual", "Kryss av"], ["workout", "⚡ Trening"], ["recurring", "🔁 Gjentakende"]] as const).map(([k, l]) => (
+        {([["manual", "Kryss av"], ["workout", "⚡ Fra økter"], ["recurring", "🔁 Gjentakende"]] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => setRule(k)} className={`seg ${rule === k ? "bg-fjord-600 text-white" : "text-slate-600"}`}>{l}</button>
         ))}
       </div>
@@ -726,11 +721,10 @@ function SidequestForm({ initial, save, cancel, remove, submitLabel }: { initial
     <form className="grid gap-3" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
-      const goal = Number(String(f.get("weeklyGoalKm") ?? "").replace(",", "."));
       save({
         id: initial?.id ?? uid(), title: String(f.get("title")).trim(), emoji: String(f.get("emoji") || "⭐"), description: String(f.get("description") ?? ""),
         starts_on: String(f.get("starts_on")), ends_on: String(f.get("ends_on")),
-        showDistance: f.get("showDistance") === "on", published: f.get("published") === "on", weeklyGoalKm: goal > 0 ? goal : undefined,
+        published: f.get("published") === "on",
       });
     }}>
       <div className="grid grid-cols-[4.5rem_1fr] gap-3">
@@ -742,8 +736,7 @@ function SidequestForm({ initial, save, cancel, remove, submitLabel }: { initial
         <label className="block"><span className="label">Fra</span><input type="date" name="starts_on" required defaultValue={initial?.starts_on ?? new Date().toISOString().slice(0, 10)} className="input min-w-0" /></label>
         <label className="block"><span className="label">Til</span><input type="date" name="ends_on" required defaultValue={initial?.ends_on ?? "2027-09-15"} className="input min-w-0" /></label>
       </div>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="showDistance" defaultChecked={initial?.showDistance} /> Vis km-toppliste og treningsfeed</label>
-      <label className="block"><span className="label">Ukesmål i km (valgfritt)</span><input name="weeklyGoalKm" inputMode="decimal" defaultValue={initial?.weeklyGoalKm ?? ""} className="input" /></label>
+      <p className="text-xs text-slate-600">Oppgavene legger du til etterpå. Løses en oppgave av treningsøkter, får sidequesten også km-liste og økter.</p>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="published" defaultChecked={initial?.published ?? true} /> Synlig for deltakerne</label>
       <FormButtons submitLabel={submitLabel} cancel={cancel} remove={remove} />
     </form>

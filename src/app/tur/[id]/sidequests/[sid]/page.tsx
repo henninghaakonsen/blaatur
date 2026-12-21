@@ -5,7 +5,7 @@ import { getTripContext } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { describeCriteria } from "@/lib/task-rules";
-import { sidequestEnd, type Sidequest, type Task } from "@/lib/sidequests";
+import { sidequestEnd, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
 import { Avatar, Empty, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask } from "../../actions";
@@ -65,7 +65,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
       </section>
 
       <section className="card">
-        <SectionTitle title="Oppgaver" sub={(tasks ?? []).some((t) => t.rule === "workout") ? "⚡-oppgaver løses automatisk når økta kommer inn" : undefined} />
+        <SectionTitle title="Oppgaver" sub={(tasks ?? []).some((t) => t.rule === "workout") ? "⚡-oppgaver løses automatisk av treningsøkter, fra Strava eller registrert her" : undefined} />
         <ul className="flex flex-col gap-2">
           {(tasks ?? []).map((t) => {
             const mine = (done ?? []).find((c) => c.task_id === t.id && c.user_id === user.id);
@@ -80,7 +80,8 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 )}
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${mine ? "text-emerald-900" : ""}`}>{t.title}</p>
-                  <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : t.description ?? "Kryss av selv når du har gjort det"}</p>
+                  {t.description && <p className="text-sm text-slate-700">{t.description}</p>}
+                  <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : "Kryss av selv når du har gjort det"}</p>
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
@@ -103,11 +104,15 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <div><label className="label">Oppgave</label><input name="title" required className="input bg-white" placeholder="F.eks. Løp en halvmaraton" /></div>
                 <div><label className="label">Poeng</label><input name="points" type="number" min="0" defaultValue={1} className="input bg-white" /></div>
               </div>
-              <fieldset className="flex gap-4 text-sm">
-                <label className="flex items-center gap-2"><input type="radio" name="rule" value="manual" defaultChecked /> Kryss av selv</label>
-                <label className="flex items-center gap-2"><input type="radio" name="rule" value="workout" /> ⚡ Fra trening</label>
+              <div><label className="label">Beskrivelse (valgfritt)</label><input name="description" className="input bg-white" /></div>
+              <fieldset className="grid gap-2 text-sm">
+                <legend className="label">Hvordan klares oppgaven?</legend>
+                <label className="flex items-center gap-2"><input type="radio" name="rule" value="manual" defaultChecked /> Hver deltaker krysser av selv</label>
+                <label className="flex items-center gap-2"><input type="radio" name="rule" value="workout" /> ⚡ Automatisk av treningsøkter</label>
               </fieldset>
-              <p className="text-xs text-slate-600">Feltene under brukes bare for «Fra trening». Tomme felt betyr ingen krav.</p>
+              {/* Kravene til økter vises bare når oppgaven løses av treningsøkter. */}
+              <div className="hidden gap-3 [form:has(input[value=workout]:checked)_&]:grid">
+              <p className="text-xs text-slate-600">Økter fra Strava og økter registrert i appen teller. Tomme felt betyr ingen krav.</p>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="label">Aktivitet</label><select name="sport" className="input bg-white"><option value="">Alle</option>{Object.entries(SPORT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
                 <div><label className="label">Periode</label><select name="window" className="input bg-white"><option value="total">Hele perioden</option><option value="week">Innenfor én uke</option></select></div>
@@ -115,6 +120,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <div><label className="label">Min. minutter per økt</label><input name="min_minutes" inputMode="numeric" className="input bg-white" /></div>
                 <div><label className="label">Antall økter</label><input name="count" inputMode="numeric" placeholder="1" className="input bg-white" /></div>
                 <div><label className="label">Km til sammen</label><input name="sum_km" inputMode="decimal" className="input bg-white" /></div>
+              </div>
               </div>
               <button className="btn">Legg til oppgave</button>
             </form>
@@ -137,7 +143,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         </ol>
       </section>
 
-      {sq.show_distance_board && <Distance sq={sq} tripId={id} userId={user.id} period={period} until={until} />}
+      {usesWorkouts(sq, tasks ?? []) && <Distance sq={sq} tripId={id} userId={user.id} period={period} until={until} />}
     </>
   );
 }
@@ -146,18 +152,14 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
   const { supabase, user } = await getTripContext(tripId);
   const weekStart = mondayThisWeek();
   const { data: memberIds } = await supabase.from("trip_members").select("user_id").eq("trip_id", tripId);
-  const [{ data: board }, { data: weekBoard }, { data: feed }, { data: strava }] = await Promise.all([
+  const [{ data: board }, { data: feed }, { data: strava }] = await Promise.all([
     supabase.rpc("sidequest_distance", { p_sidequest: sq.id, ...(period === "uke" ? { p_from: `${weekStart}T00:00:00+01:00` } : {}) }) as unknown as Promise<{ data: Row[] | null }>,
-    supabase.rpc("sidequest_distance", { p_sidequest: sq.id, p_from: `${weekStart}T00:00:00+01:00` }) as unknown as Promise<{ data: Row[] | null }>,
     supabase.from("workouts").select("id, user_id, source, strava_id, sport_type, name, distance_m, moving_time_s, started_at, profiles(display_name)")
       .in("user_id", (memberIds ?? []).map((m) => m.user_id)).gte("started_at", sq.starts_on).lte("started_at", `${until}T23:59:59`)
       .order("started_at", { ascending: false }).limit(15).returns<Workout[]>(),
     createAdminClient().from("strava_accounts").select("user_id").eq("user_id", userId).maybeSingle(),
   ]);
-  const trip = { training_starts_on: sq.starts_on };
   const max = Math.max(1, ...(board ?? []).map((r) => Number(r.distance_m)));
-  const goal = sq.config.weekly_goal_km ? Number(sq.config.weekly_goal_km) : null;
-  const myWeekKm = Number((weekBoard ?? []).find((r) => r.user_id === user.id)?.distance_m ?? 0) / 1000;
 
   return (
     <>
@@ -169,26 +171,12 @@ async function Distance({ sq, tripId, userId, period, until }: { sq: Sidequest; 
         </Link>
       )}
 
-      {goal && (
-        <section className="card">
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="eyebrow text-fjord-700">Ukesmålet ditt</p>
-              <p className="mt-1 font-display text-3xl font-bold">{km(myWeekKm * 1000)} <span className="text-lg font-semibold text-slate-600">/ {goal} km</span></p>
-            </div>
-            <span className="text-3xl">{myWeekKm >= goal ? "🏆" : "🎯"}</span>
-          </div>
-          <div className="mt-3 h-3 overflow-hidden rounded-full bg-fjord-50">
-            <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${Math.min(100, (myWeekKm / goal) * 100)}%` }} />
-          </div>
-        </section>
-      )}
 
       <section className="card">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="h2">Kilometer</h2>
-            <p className="muted">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(trip.training_starts_on, { day: "numeric", month: "short" })}`}</p>
+            <p className="muted">{period === "uke" ? `Fra mandag ${fmtDate(weekStart, { day: "numeric", month: "short" })}` : `Fra ${fmtDate(sq.starts_on, { day: "numeric", month: "short" })}`}</p>
           </div>
           <div className="flex rounded-full bg-fjord-50 p-1 text-sm font-semibold">
             <Link href="?periode=totalt" className={`rounded-full px-3 py-1.5 transition ${period === "totalt" ? "bg-white text-fjord-700 shadow-sm" : "text-slate-600"}`}>Totalt</Link>
