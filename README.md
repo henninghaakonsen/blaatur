@@ -60,11 +60,13 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    ```
    Sett id-en du får tilbake som `STRAVA_SUBSCRIPTION_ID`.
 
+Alle variablene settes i Vercel → Settings → Environment Variables (Production og Preview). Endringer gjelder først etter en ny deploy (Deployments → ⋯ → Redeploy).
+
 | Variabel | Hva |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Fra Supabase → Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Hemmelig. Brukes kun på server (webhook, varsler) |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Fra Strava-appen |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Fra strava.com/settings/api («Client ID» og «Client Secret»). Uten dem viser «Koble til Strava» en feilmelding |
 | `STRAVA_VERIFY_TOKEN` | Valgfri tilfeldig streng |
 | `STRAVA_SUBSCRIPTION_ID` | Fra webhook-registreringen |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |

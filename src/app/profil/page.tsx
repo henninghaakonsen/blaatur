@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   feil: "Noe gikk galt med Strava-koblingen. Prøv igjen.",
   "mangler-tilgang": "Du må gi tilgang til å lese aktiviteter for at øktene skal komme inn.",
   frakoblet: "Strava er koblet fra, og øktene derfra er slettet.",
+  "ikke-satt-opp": "Strava-koblingen er ikke satt opp ennå. Si fra til arrangøren.",
 };
 
 async function saveName(f: FormData) {

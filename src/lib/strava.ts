@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
+import { missingEnv, STRAVA_ENV } from "@/lib/env";
 
 const API = "https://www.strava.com/api/v3";
 // activity:read gir aktiviteter synlige for "Alle" og "Følgere". Private ("Bare meg") hentes aldri.
@@ -12,8 +13,10 @@ export type StravaActivity = {
 };
 
 export function authorizeUrl(origin: string, state: string) {
+  const missing = missingEnv(STRAVA_ENV);
+  if (missing.length) throw new Error(`Strava er ikke satt opp: mangler ${missing.join(", ")}`);
   const u = new URL("https://www.strava.com/oauth/authorize");
-  u.searchParams.set("client_id", process.env.STRAVA_CLIENT_ID!);
+  u.searchParams.set("client_id", process.env.STRAVA_CLIENT_ID!.trim());
   u.searchParams.set("redirect_uri", `${origin}/api/strava/callback`);
   u.searchParams.set("response_type", "code");
   u.searchParams.set("approval_prompt", "auto");
