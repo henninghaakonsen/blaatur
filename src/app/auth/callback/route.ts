@@ -1,15 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { safeNext } from "@/lib/util";
+import { NEXT_COOKIE, pickNext } from "@/lib/util";
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const code = params.get("code");
-  const next = safeNext(params.get("next"));
+  const next = pickNext(params.get("next"), request.cookies.get(NEXT_COOKIE)?.value);
   const fail = (grunn: string) => {
     const url = new URL("/", request.url);
     url.search = `?feil=innlogging&grunn=${grunn}${next !== "/" ? `&next=${encodeURIComponent(next)}` : ""}`;
     return NextResponse.redirect(url);
+  };
+  const go = (to: string) => {
+    const res = NextResponse.redirect(new URL(to, request.url));
+    res.cookies.delete(NEXT_COOKIE);
+    return res;
   };
 
   // Google eller Supabase sendte oss tilbake med en feil (f.eks. avbrutt innlogging).
@@ -21,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (!error) return NextResponse.redirect(new URL(next, request.url));
+  if (!error) return go(next);
 
   console.error("exchangeCodeForSession feilet:", error.code, error.message);
   // PKCE-nøkkelen ligger i en cookie i nettleseren som startet innloggingen. Mangler den, ble

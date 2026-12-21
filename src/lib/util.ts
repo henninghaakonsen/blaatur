@@ -11,6 +11,19 @@ export function safeNext(next: string | null | undefined) {
   }
 }
 
+/**
+ * Hvor brukeren skal etter innlogging. Supabase sender til «Site URL» uten ?next= når redirect-adressen ikke
+ * er godkjent, og da ville en som kom fra en invitasjonslenke havnet på forsiden uten å bli med. Derfor huskes
+ * målet også i en kort cookie (NEXT_COOKIE) som brukes når parameteren mangler.
+ */
+export const NEXT_COOKIE = "blatur_next";
+export function pickNext(param: string | null | undefined, cookie: string | null | undefined) {
+  const fromParam = safeNext(param);
+  if (fromParam !== "/") return fromParam;
+  return safeNext(cookie ? safeDecode(cookie) : null);
+}
+const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return null; } };
+
 export function km(m: number | string) {
   return (Number(m) / 1000).toLocaleString("nb-NO", { maximumFractionDigits: 1 });
 }

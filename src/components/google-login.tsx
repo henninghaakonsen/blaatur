@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { NEXT_COOKIE } from "@/lib/util";
 
 /**
  * Google stopper innlogging i innebygde nettlesere (Messenger, Instagram, Snapchat, Facebook, LinkedIn osv.)
@@ -31,6 +32,9 @@ export function GoogleLogin({ next = "/" }: { next?: string }) {
   async function login() {
     setBusy(true);
     setError(null);
+    // Husk målet (f.eks. /bli-med/<kode>) i 10 minutter i tilfelle Supabase sender oss tilbake uten ?next=.
+    const secure = location.protocol === "https:" ? "; secure" : "";
+    document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax${secure}`;
     const { error } = await createClient().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
