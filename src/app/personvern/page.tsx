@@ -46,11 +46,11 @@ export default function PrivacyPage() {
 
         <Section title="Hvem som behandler dataene">
           <ul className="flex list-disc flex-col gap-2 pl-5">
-            <li><b>Supabase</b> lagrer databasen og håndterer innloggingen.</li>
-            <li><b>Vercel</b> kjører selve nettsiden.</li>
-            <li><b>Google</b> og <b>Strava</b> brukes bare når du selv logger inn eller kobler til.</li>
+            <li><b>Supabase</b> lagrer dataene dine og håndterer innloggingen.</li>
+            <li><b>Vercel</b> drifter nettsiden.</li>
+            <li><b>Google</b> brukes til innlogging, og <b>Strava</b> bare hvis du kobler til.</li>
           </ul>
-          <p>Ingen av disse får bruke dataene til noe annet enn å drive appen.</p>
+          <p>Supabase og Vercel får bare bruke dataene til å drive appen.</p>
         </Section>
 
         <Section title="Hvor lenge vi lagrer">
