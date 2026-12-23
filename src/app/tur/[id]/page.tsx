@@ -5,6 +5,8 @@ import { after } from "next/server";
 import { daysUntil, fmtDate } from "@/lib/util";
 import { notifyDueHints } from "@/lib/push";
 import { Empty, SectionTitle } from "@/components/ui";
+import type { Installment } from "@/lib/payments";
+import { PaymentCard } from "./betaling/payment-card";
 
 export default function TripPage(props: PageProps<"/tur/[id]">) {
   return (
@@ -27,6 +29,12 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
     isOrganizer ? supabase.from("hints").select("id").eq("trip_id", id).gt("publish_at", nowIso) : Promise.resolve({ data: [] }),
     isOrganizer ? supabase.from("plan_items").select("id").eq("trip_id", id) : Promise.resolve({ data: [] }),
   ]);
+  // Betaling ligger som et kort her og ikke i bunnmenyen, som er full på smale skjermer.
+  const [{ data: installments }, { data: myPayments, error: paymentsError }] = await Promise.all([
+    supabase.from("payment_installments").select("id, title, amount_kr, due_on").eq("trip_id", id).order("due_on").order("created_at").returns<Installment[]>(),
+    supabase.from("installment_payments").select("installment_id").eq("user_id", user.id),
+  ]);
+  const paidIds = new Set((myPayments ?? []).map((p) => p.installment_id as string));
   const { data: mine } = await supabase.from("task_completions").select("task_id").eq("user_id", user.id);
   const doneIds = new Set((mine ?? []).map((c) => c.task_id as string));
   const d = daysUntil(trip.starts_on);
@@ -65,6 +73,10 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
           )}
         </div>
       </section>
+
+      {!paymentsError && (isOrganizer || (installments ?? []).length > 0) && (
+        <PaymentCard tripId={id} installments={installments ?? []} paid={paidIds} isOrganizer={isOrganizer} />
+      )}
 
       <section className="card">
         <SectionTitle title="Hint" sub={isOrganizer ? undefined : "Arrangørene slipper litt etter litt"}

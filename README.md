@@ -14,6 +14,12 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
 (f.eks. «løp 10 km på én tur» eller «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn
 (trigger på `workouts`, se `supabase/migrations/0003_sidequests.sql`). Har en sidequest treningsoppgaver, viser den også km-liste og økter.
 
+## Budsjett og betaling
+Arrangørene legger inn budsjettposter, deler betalingen i deler med frist og krysser av når folk har betalt (`/tur/[id]/betaling`).
+Deltakerne ser delbetalingene, sin egen status og en Vipps-knapp, men ikke budsjettpostene (de kan røpe turen) eller hva andre har betalt.
+Betalingen skjer i Vipps. Appen er ikke koblet til Vipps, så avkryssingen er manuell, og beløpet må skrives inn i Vipps.
+Lenken må gå til `vipps.no` eller `vippsmobilepay.com`. Tabeller og regler ligger i `supabase/migrations/0006_budsjett_og_betaling.sql`.
+
 ## Demo
 `/demo` viser hele konseptet med oppdiktede data, uten innlogging, Supabase eller Strava. Alt lagres bare i nettleseren.
 
@@ -33,7 +39,8 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
    npx supabase db push --remote
    ```
    Migreringene: `0001_turer` (profiler, turer, roller, plan, pakkeliste, hint, varsler), `0002_trening` (økter og Strava),
-   `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter) og `0004_profiler_for_eksisterende_brukere` (bare data).
+   `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter), `0004_profiler_for_eksisterende_brukere` (bare data),
+   `0005_minutter_og_ukemal` (minutter og ukemål) og `0006_budsjett_og_betaling` (budsjett, delbetalinger og Vipps).
    Regler: migreringene er idempotente (`if not exists`, `create or replace`, `drop … if exists` på policyer og triggere).
    **Når en migrering har kjørt i Supabase, endres den aldri.** Endringer kommer som nye filer (`0005_…`), og de er additive:
    ingen drop av tabeller, kolonner eller data. `npm run test:integration` kjører alle migreringene to ganger.

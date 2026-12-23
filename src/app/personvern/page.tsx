@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 // Kontaktadresse for spørsmål og sletting. Vises offentlig.
 const CONTACT_EMAIL = "henninghaakonsen@gmail.com";
-const UPDATED = "21. desember 2026";
+const UPDATED = "23. desember 2026";
 
 export default function PrivacyPage() {
   return (
@@ -38,6 +38,11 @@ export default function PrivacyPage() {
           <p><b>Strava-øktene vises bare for andre hvis du selv har slått på deling</b> under Profil. Uten deling ser bare du dem. Du kan slå delingen av igjen når du vil.</p>
           <p>Økter du legger inn manuelt i appen, vises alltid for de andre på turen.</p>
           <p>Kobler du fra Strava, sletter vi tilgangsnøklene og ber Strava trekke tilbake tilgangen. Øktene som er hentet fra Strava, slettes samtidig. Økter du har lagt inn manuelt, blir stående. Det samme skjer hvis du trekker tilbake tilgangen inne på Strava.</p>
+        </Section>
+
+        <Section title="Betaling">
+          <p>Deler arrangøren opp betalingen for en tur, lagrer vi om du har betalt hver del, når det ble registrert, og hvem som registrerte det. <b>Bare du og arrangørene ser om du har betalt.</b></p>
+          <p>Selve betalingen skjer i Vipps. Appen får ikke vite noe fra Vipps, og lagrer ikke kort- eller kontonummer. Legger du som arrangør inn navn, nummer eller lenke til Vipps, ser alle på turen det. Det slettes når du fjerner det, ikke lenger er arrangør eller sletter kontoen din.</p>
         </Section>
 
         <Section title="Varsler">
