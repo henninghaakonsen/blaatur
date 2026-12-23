@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { notifyDueHints, sendPushToTrip } from "@/lib/push";
+import { cleanUpStaleAccounts } from "@/lib/strava";
+import { missingEnv, STRAVA_ENV } from "@/lib/env";
 import { km } from "@/lib/util";
 import { isActive, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
 
@@ -15,7 +17,12 @@ export async function GET(request: NextRequest) {
   const isMonday = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Oslo", weekday: "short" }).format(new Date()) === "Mon";
   let summaries = 0;
   if (isMonday) summaries = await weeklySummaries();
-  return NextResponse.json({ hints, summaries });
+  // Bare opprydding i døde koblinger. Aktiviteter kommer via webhook og hentes aldri herfra.
+  const stravaRemoved = missingEnv(STRAVA_ENV).length ? 0 : await cleanUpStaleAccounts().catch((e) => {
+    console.error("Opprydding i Strava-koblinger feilet", e);
+    return 0;
+  });
+  return NextResponse.json({ hints, summaries, stravaRemoved });
 }
 
 async function weeklySummaries() {

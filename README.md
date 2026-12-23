@@ -22,7 +22,14 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
 - Strava-vilkårene sier at en brukers Strava-data bare kan vises til andre med uttrykkelig samtykke.
   Derfor ser andre Strava-øktene dine først når du har trykket «Del Strava-øktene mine med gjengen» på profilen.
   Manuelle økter deles alltid med turkameratene.
-- Nye Strava-apper kan bare koble til 1 utøver før Strava godkjenner økt kapasitet. Søk tidlig.
+- Nye Strava-apper kan bare koble til 1 utøver. Kapasiteten kan heves til 10 på https://www.strava.com/settings/api. Flere enn 10
+  krever søknad, og Strava vurderer den først når kapasiteten er brukt opp og integrasjonen følger punktene under.
+- Aktiviteter kommer via **webhook** (`/api/strava/webhook`): create, update og delete. Historikk hentes én gang, rett etter
+  tilkobling. Ingenting poller Strava.
+- Trekker noen tilbake tilgangen, i appen eller på strava.com, slettes tokens og alle Strava-økter. Manuelle økter blir. Det samme
+  skjer når Strava avviser refresh tokenet. Feil i nettverket, i kvoten eller i appens egne nøkler sletter aldri noe.
+- Den daglige cron-jobben fornyer tokens som ikke er brukt på 30 dager, og fjerner koblinger Strava sier er døde.
+- Er kvoten brukt opp (429), stopper kallene til neste vindu.
 
 ## Oppsett
 1. **Supabase**: lag prosjekt og kjør migreringene med CLI-en (den husker hvilke som er kjørt):
@@ -58,7 +65,11 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
      -F client_id=$STRAVA_CLIENT_ID -F client_secret=$STRAVA_CLIENT_SECRET \
      -F callback_url=https://<domene>/api/strava/webhook -F verify_token=$STRAVA_VERIFY_TOKEN
    ```
-   Sett id-en du får tilbake som `STRAVA_SUBSCRIPTION_ID`.
+   Sett id-en du får tilbake som `STRAVA_SUBSCRIPTION_ID`. Se om webhooken alt er registrert:
+   ```sh
+   curl -G https://www.strava.com/api/v3/push_subscriptions -d client_id=$STRAVA_CLIENT_ID -d client_secret=$STRAVA_CLIENT_SECRET
+   ```
+   Bruk den kanoniske adressen (med `www` hvis domenet videresender dit), for Strava krever svar 200 fra akkurat den adressen.
 
 Alle variablene settes i Vercel → Settings → Environment Variables (Production og Preview). Endringer gjelder først etter en ny deploy (Deployments → ⋯ → Redeploy).
 
@@ -67,8 +78,8 @@ Alle variablene settes i Vercel → Settings → Environment Variables (Producti
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Fra Supabase → Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Hemmelig. Brukes kun på server (webhook, varsler) |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Fra strava.com/settings/api («Client ID» og «Client Secret»). Uten dem viser «Koble til Strava» en feilmelding |
-| `STRAVA_VERIFY_TOKEN` | Valgfri tilfeldig streng |
-| `STRAVA_SUBSCRIPTION_ID` | Valgfri. Id fra webhook-registreringen. Er den satt, ignoreres hendelser fra andre abonnementer. Uten den virker synken likevel, fordi appen spør Strava om hver aktivitet før den lagres eller slettes |
+| `STRAVA_VERIFY_TOKEN` | Tilfeldig streng du velger selv. Må være satt når webhooken registreres |
+| `STRAVA_SUBSCRIPTION_ID` | Anbefalt. Id fra webhook-registreringen. Er den satt, ignoreres hendelser fra andre abonnementer, og slettede økter fjernes også når Strava er nede. Uten den virker synken likevel, fordi appen spør Strava før noe lagres eller slettes |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |
 | `CRON_SECRET` | Tilfeldig streng, Vercel sender den til cron-ruta |
 | `DEMO_SECRET` | Valgfri. Hemmelig sti til demoen (minst 16 tegn). Uten den er demoen av i produksjon |
