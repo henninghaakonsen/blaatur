@@ -1,0 +1,105 @@
+"use server";
+import { refresh } from "next/cache";
+import { getUser } from "@/lib/supabase/server";
+import { friendlyDbError, type DbError } from "@/lib/db-errors";
+import { parseKr, parseVippsNumber, parseVippsUrl } from "@/lib/payments";
+import type { FormState } from "@/components/action-form";
+
+// RLS avgjør hvem som får gjøre hva: bare arrangører kan endre noe her.
+// Feil returneres som tekst, fordi Next.js skjuler meldingen i kastede feil i produksjon.
+
+const BAD_AMOUNT = "Skriv beløpet i hele kroner, for eksempel 1500.";
+
+const text = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
+
+async function client() {
+  const { supabase, user } = await getUser();
+  if (!user) throw new Error("Ikke innlogget");
+  return { supabase, user };
+}
+
+function done(error: DbError | null): FormState {
+  if (error) {
+    console.error("Lagring av budsjett eller betaling feilet", error);
+    return { error: friendlyDbError(error) };
+  }
+  refresh();
+  return {};
+}
+
+// ---- Budsjett ----
+export async function addBudgetItem(tripId: string, f: FormData): Promise<FormState> {
+  const title = text(f, "title");
+  const amount = parseKr(text(f, "amount"));
+  if (!title) return { error: "Skriv hva posten gjelder." };
+  if (!amount) return { error: BAD_AMOUNT };
+  const { supabase } = await client();
+  return done((await supabase.from("budget_items").insert({
+    trip_id: tripId, title, amount_kr: amount, per_person: f.get("per_person") === "on",
+  })).error);
+}
+
+export async function deleteBudgetItem(id: string) {
+  const { supabase } = await client();
+  const { error } = done((await supabase.from("budget_items").delete().eq("id", id)).error);
+  if (error) throw new Error(error);
+}
+
+// ---- Delbetalinger ----
+function readInstallment(f: FormData) {
+  const title = text(f, "title");
+  const amount = parseKr(text(f, "amount"));
+  const dueOn = text(f, "due_on");
+  if (!title) return { error: "Gi delbetalingen et navn, for eksempel «Depositum»." };
+  if (!amount) return { error: BAD_AMOUNT };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueOn)) return { error: "Velg en frist." };
+  return { values: { title, amount_kr: amount, due_on: dueOn } };
+}
+
+export async function addInstallment(tripId: string, f: FormData): Promise<FormState> {
+  const { error, values } = readInstallment(f);
+  if (error) return { error };
+  const { supabase } = await client();
+  return done((await supabase.from("payment_installments").insert({ trip_id: tripId, ...values })).error);
+}
+
+export async function updateInstallment(id: string, f: FormData): Promise<FormState> {
+  const { error, values } = readInstallment(f);
+  if (error) return { error };
+  const { supabase } = await client();
+  return done((await supabase.from("payment_installments").update(values!).eq("id", id)).error);
+}
+
+export async function deleteInstallment(id: string): Promise<FormState> {
+  const { supabase } = await client();
+  return done((await supabase.from("payment_installments").delete().eq("id", id)).error);
+}
+
+export async function setPaid(installmentId: string, userId: string, paid: boolean) {
+  const { supabase, user } = await client();
+  const table = supabase.from("installment_payments");
+  // ignoreDuplicates: to arrangører kan krysse av samtidig uten at den siste får en feil.
+  const { error } = done((paid
+    ? await table.upsert({ installment_id: installmentId, user_id: userId, marked_by: user.id }, { onConflict: "installment_id,user_id", ignoreDuplicates: true })
+    : await table.delete().eq("installment_id", installmentId).eq("user_id", userId)).error);
+  if (error) throw new Error(error);
+}
+
+// ---- Vipps ----
+export async function savePaymentInfo(tripId: string, f: FormData): Promise<FormState> {
+  const rawUrl = text(f, "vipps_url");
+  const rawNumber = text(f, "vipps_number");
+  const url = parseVippsUrl(rawUrl);
+  const number = parseVippsNumber(rawNumber);
+  if (rawUrl && !url) return { error: "Lenken må komme fra Vipps, for eksempel https://qr.vipps.no/…" };
+  if (rawNumber && !number) return { error: "Nummeret må være et mobilnummer eller Vipps-nummer, bare tall." };
+
+  const recipient = text(f, "recipient") || null;
+  if (recipient && !url && !number) return { error: "Legg inn en Vipps-lenke eller et nummer også. Vil du fjerne alt, tømmer du alle feltene." };
+
+  const { supabase } = await client();
+  if (!url && !number) return done((await supabase.from("payment_info").delete().eq("trip_id", tripId)).error);
+  return done((await supabase.from("payment_info").upsert({
+    trip_id: tripId, recipient, vipps_url: url, vipps_number: number,
+  })).error);
+}

@@ -16,6 +16,9 @@ export function friendlyDbError(error: DbError): string {
   if (code === "23503" && /profiles/.test(text)) {
     return "Profilen din mangler i databasen. Kjør migrering 0004_profiler_for_eksisterende_brukere.sql i Supabase og prøv igjen.";
   }
+  // Meldinger vi selv kaster i databasen (raise exception … errcode P0001) er skrevet for brukeren.
+  if (code === "P0001" && !/ikke innlogget/i.test(text)) return error.message;
+  if (code === "23514" && !/"trips"/.test(text)) return "Noe av det du skrev inn, er ikke gyldig. Sjekk feltene og prøv igjen.";
   if (code === "23514") return "Sluttdatoen må være samme dag som eller etter startdatoen.";
   if (/ikke innlogget/i.test(text)) return "Du må være logget inn for å gjøre dette.";
   if (code === "42501") return "Du har ikke tilgang til å gjøre dette.";

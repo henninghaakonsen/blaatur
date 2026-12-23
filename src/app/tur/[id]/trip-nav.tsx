@@ -28,7 +28,7 @@ export function TripNav({ id, isOrganizer }: { id: string; isOrganizer: boolean 
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-fjord-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
       <ul className="mx-auto flex max-w-2xl">
         {tabs.map((t) => {
-          const active = t.href === base ? path === base : path.startsWith(t.href);
+          const active = t.href === base ? path === base || path.startsWith(`${base}/betaling`) : path.startsWith(t.href);
           return (
             <li key={t.href} className="flex-1">
               <Link href={t.href} className={`flex flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-[11px] font-semibold transition ${active ? "text-fjord-600" : "text-slate-600 hover:text-fjord-700"}`}>
