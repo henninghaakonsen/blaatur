@@ -1,6 +1,5 @@
 // Budsjett og delbetalinger. Rene funksjoner, så de kan testes uten database.
 
-export type BudgetItem = { id: string; title: string; amount_kr: number; per_person: boolean };
 export type Installment = { id: string; title: string; amount_kr: number; due_on: string };
 export type Payment = { installment_id: string; user_id: string };
 export type PaymentInfo = { recipient: string | null; vipps_url: string | null; vipps_number: string | null };
@@ -15,12 +14,26 @@ export const sumKr = (xs: { amount_kr: number }[]) => xs.reduce((a, x) => a + x.
 /** Dagens dato i Norge som «2027-03-01», også når serveren går på UTC. */
 export const osloToday = (now = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Oslo" }).format(now);
 
-export const itemTotal = (item: BudgetItem, people: number) => item.amount_kr * (item.per_person ? people : 1);
+export const MAX_PARTS = 12;
 
-/** Hele budsjettet og hva det blir per person, rundet opp til hele kroner. */
-export function budgetSummary(items: BudgetItem[], people: number) {
-  const total = items.reduce((a, i) => a + itemTotal(i, people), 0);
-  return { total, perPerson: people > 0 ? Math.ceil(total / people) : 0 };
+/** Like deler i hele kroner. Kronene som ikke går opp, legges på de første: 7000 i tre → 2334, 2333, 2333. */
+export function splitAmount(total: number, parts: number): number[] {
+  const base = Math.floor(total / parts);
+  return Array.from({ length: parts }, (_, i) => base + (i < total % parts ? 1 : 0));
+}
+
+/** Neste ledige nummer til «Betaling N», også når en betaling midt i rekka er slettet. */
+export const nextPartNumber = (installments: { title: string }[]) =>
+  1 + Math.max(installments.length, ...installments.map((i) => Number(i.title.match(/^Betaling (\d+)$/)?.[1] ?? 0)));
+
+/** Samme dag hver måned fra og med `first`, men aldri etter `latest`. 31. januar etterfølges av 28. februar. */
+export function monthlyDates(first: string, count: number, latest: string): string[] {
+  const [y, m, d] = first.split("-").map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const lastDay = new Date(Date.UTC(y, m + i, 0)).getUTCDate();
+    const date = new Date(Date.UTC(y, m - 1 + i, Math.min(d, lastDay))).toISOString().slice(0, 10);
+    return date > latest && latest >= first ? latest : date;
+  });
 }
 
 /** En delbetaling kan betales til og med fristen. */

@@ -19,7 +19,7 @@ export function MyPayments({ installments, paid, info, today, isOrganizer }: {
     <section className="card">
       <SectionTitle title="Din betaling" sub={installments.length > 0 ? `${kr(sumKr(installments))} til sammen` : undefined} />
       {installments.length === 0 ? (
-        <Empty icon="💸">{isOrganizer ? "Ingen delbetalinger ennå. Legg til den første under." : "Ingenting å betale ennå."}</Empty>
+        <Empty icon="💸">{isOrganizer ? "Ingen betalinger ennå. Legg inn budsjettet under, og del det opp." : "Ingenting å betale ennå."}</Empty>
       ) : (
         <ul className="flex flex-col divide-y divide-fjord-50">
           {installments.map((i) => {

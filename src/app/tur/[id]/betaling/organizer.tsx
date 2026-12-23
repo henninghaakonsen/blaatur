@@ -1,8 +1,10 @@
 import { ActionForm } from "@/components/action-form";
-import { Avatar, Empty, SectionTitle } from "@/components/ui";
-import { budgetSummary, itemTotal, kr, sumKr, type BudgetItem, type Installment, type Payment, type PaymentInfo } from "@/lib/payments";
+import { Avatar, SectionTitle } from "@/components/ui";
+import { kr, nextPartNumber, sumKr, type Installment, type Payment, type PaymentInfo } from "@/lib/payments";
 import { fmtDate } from "@/lib/util";
-import { addBudgetItem, addInstallment, deleteBudgetItem, deleteInstallment, savePaymentInfo, setPaid, updateInstallment } from "./actions";
+import { addInstallment, deleteInstallment, saveBudget, savePaymentInfo, updateInstallment } from "./actions";
+import { PaidToggle } from "./paid-toggle";
+import { SplitForm } from "./split-form";
 
 export type Person = { id: string; name: string; avatar: string | null };
 
@@ -10,18 +12,17 @@ export type Person = { id: string; name: string; avatar: string | null };
 const formerPayers = (people: Person[], paid: ReadonlySet<string>) => [...paid].filter((id) => !people.some((p) => p.id === id));
 
 // ---- Delbetalinger og hvem som har betalt ----
-export function InstallmentsSection({ tripId, installments, payments, people, items, today }: {
-  tripId: string; installments: Installment[]; payments: Payment[]; people: Person[]; items: BudgetItem[]; today: string;
+export function InstallmentsSection({ tripId, installments, payments, people, today }: {
+  tripId: string; installments: Installment[]; payments: Payment[]; people: Person[]; today: string;
 }) {
   const paidBy = (i: Installment) => new Set(payments.filter((p) => p.installment_id === i.id).map((p) => p.user_id));
   // Penger fra folk som har forlatt turen, er også betalt inn, så de teller med på begge sider.
   const formerPaid = (i: Installment) => i.amount_kr * formerPayers(people, paidBy(i)).length;
   const collected = installments.reduce((a, i) => a + i.amount_kr * paidBy(i).size, 0);
   const expected = installments.reduce((a, i) => a + i.amount_kr * people.length + formerPaid(i), 0);
-  const missing = budgetSummary(items, people.length).perPerson - sumKr(installments);
   return (
     <section className="card">
-      <SectionTitle title="Innbetalinger" sub={installments.length > 0 ? `${kr(collected)} av ${kr(expected)} er betalt inn` : "Del opp betalingen med en frist for hver del"} />
+      <SectionTitle title="Innbetalinger" sub={installments.length > 0 ? `${kr(collected)} av ${kr(expected)} er betalt inn` : "Ingen betalinger ennå"} />
       {expected > 0 && (
         <div className="mb-4 h-2 overflow-hidden rounded-full bg-fjord-50">
           <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(collected / expected) * 100}%` }} />
@@ -30,15 +31,12 @@ export function InstallmentsSection({ tripId, installments, payments, people, it
       <div className="flex flex-col gap-3">
         {installments.map((i) => <InstallmentCard key={i.id} installment={i} people={people} paid={paidBy(i)} today={today} />)}
       </div>
-      <details className="group mt-3" open={installments.length === 0}>
-        <summary className="btn-ghost w-full cursor-pointer">+ Ny delbetaling</summary>
+      <details className="mt-3">
+        <summary className="btn-ghost w-full cursor-pointer">+ Legg til én betaling</summary>
         <div className="mt-3">
-          <ActionForm action={addInstallment.bind(null, tripId)} submitLabel="Legg til delbetaling">
-            <InstallmentFields amount={missing > 0 ? missing : undefined} />
-            <p className="muted">
-              Alle på turen ser navn, beløp og frist, så ikke røp hvor dere skal.
-              {missing > 0 && ` Beløpet er det som gjenstår av budsjettet per person.`}
-            </p>
+          <ActionForm action={addInstallment.bind(null, tripId)} submitLabel="Legg til">
+            <InstallmentFields />
+            <p className="muted">Alle på turen ser navn, beløp og frist, så ikke røp hvor dere skal.</p>
           </ActionForm>
         </div>
       </details>
@@ -87,12 +85,7 @@ function PayerRow({ installmentId, person: p, hasPaid }: { installmentId: string
     <li className="flex items-center gap-3 py-2">
       <Avatar name={p.name} url={p.avatar} size={32} />
       <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-      <form action={setPaid.bind(null, installmentId, p.id, !hasPaid)}>
-        <button aria-label={hasPaid ? `${p.name}: betalt. Angre` : `Marker at ${p.name} har betalt`}
-          className={`chip min-h-11 px-3.5 ${hasPaid ? "bg-emerald-100 text-emerald-800" : "bg-white text-fjord-700 ring-1 ring-fjord-200"}`}>
-          {hasPaid ? "✓ Betalt" : "Marker betalt"}
-        </button>
-      </form>
+      <PaidToggle installmentId={installmentId} userId={p.id} name={p.name} hasPaid={hasPaid} />
     </li>
   );
 }
@@ -110,46 +103,25 @@ function InstallmentFields({ title, amount, dueOn, lockAmount = false }: { title
 }
 
 // ---- Budsjett ----
-export function BudgetSection({ tripId, items, installments, people }: { tripId: string; items: BudgetItem[]; installments: Installment[]; people: number }) {
-  const { total, perPerson } = budgetSummary(items, people);
-  const gap = perPerson - sumKr(installments);
+export function BudgetSection({ tripId, perPerson, installments, firstDue, tripStart }: {
+  tripId: string; perPerson: number | null; installments: Installment[]; firstDue: string; tripStart: string;
+}) {
+  const remaining = perPerson === null ? 0 : perPerson - sumKr(installments);
   return (
     <section className="card">
-      <SectionTitle title="Budsjett" sub="Bare arrangørene ser postene" />
-      {items.length === 0 ? <Empty icon="🧮">Legg inn hva turen koster, så regner vi ut beløpet per person.</Empty> : (
-        <>
-          <ul className="flex flex-col divide-y divide-fjord-50">
-            {items.map((it) => (
-              <li key={it.id} className="flex items-center gap-3 py-1.5">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{it.title}</p>
-                  {it.per_person && <p className="muted text-xs">{kr(it.amount_kr)} per person</p>}
-                </div>
-                <span className="font-semibold">{kr(itemTotal(it, people))}</span>
-                <form action={deleteBudgetItem.bind(null, it.id)}><button className="btn-icon" aria-label={`Slett ${it.title}`}>✕</button></form>
-              </li>
-            ))}
-          </ul>
-          <dl className="mt-3 grid grid-cols-2 gap-3 rounded-2xl bg-fjord-50 p-4">
-            <div><dt className="muted">Totalt</dt><dd className="font-display text-xl font-bold">{kr(total)}</dd></div>
-            <div><dt className="muted">Per person ({people})</dt><dd className="font-display text-xl font-bold">{kr(perPerson)}</dd></div>
-          </dl>
-          <p className="muted mt-2">
-            {gap > 0 ? `Delbetalingene mangler ${kr(gap)} per person for å dekke budsjettet.`
-              : gap < 0 ? `Delbetalingene gir ${kr(-gap)} mer per person enn budsjettet.`
-              : "Delbetalingene dekker budsjettet."}
-          </p>
-        </>
+      <SectionTitle title="Budsjett" sub="Hva hele turen koster for hver person" />
+      <ActionForm action={saveBudget.bind(null, tripId)} submitLabel="Lagre budsjett">
+        <label><span className="label">Kroner per person</span><input name="amount" required inputMode="numeric" defaultValue={perPerson ?? ""} placeholder="F.eks. 7000" className="input" /></label>
+      </ActionForm>
+      {remaining > 0 && (
+        <div className="mt-5 border-t border-fjord-100 pt-5">
+          <h3 className="font-display font-semibold">Del opp {kr(remaining)}</h3>
+          <p className="muted mb-3">{installments.length > 0 ? "Dette er ikke fordelt på betalinger ennå." : "Vi foreslår like deler med en måned mellom. Du kan endre alt før du lagrer."}</p>
+          <SplitForm key={`${remaining}-${installments.length}`} tripId={tripId} amount={remaining} firstNumber={nextPartNumber(installments)} firstDue={firstDue} lastDue={tripStart} />
+        </div>
       )}
-      <div className="mt-4">
-        <ActionForm action={addBudgetItem.bind(null, tripId)} submitLabel="Legg til post">
-          <div className="grid grid-cols-2 gap-3">
-            <label><span className="label">Hva</span><input name="title" required maxLength={80} placeholder="F.eks. Hytte" className="input" /></label>
-            <label><span className="label">Kroner</span><input name="amount" required inputMode="numeric" className="input" /></label>
-          </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="per_person" /> Beløpet er per person</label>
-        </ActionForm>
-      </div>
+      {perPerson !== null && remaining === 0 && <p className="muted mt-3">✓ Hele beløpet er delt opp i betalinger.</p>}
+      {remaining < 0 && <p className="mt-3 text-sm font-medium text-red-800">Betalingene er til sammen {kr(-remaining)} mer enn budsjettet.</p>}
     </section>
   );
 }

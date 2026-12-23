@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { budgetSummary, installmentStatus, osloToday, parseKr, parseVippsNumber, parseVippsUrl, type BudgetItem } from "./payments";
+import { installmentStatus, monthlyDates, nextPartNumber, osloToday, parseKr, parseVippsNumber, parseVippsUrl, splitAmount } from "./payments";
 
-const item = (amount_kr: number, per_person = false): BudgetItem => ({ id: "x", title: "x", amount_kr, per_person });
+describe("splitAmount", () => {
+  it.each([[7000, 2, [3500, 3500]], [7000, 3, [2334, 2333, 2333]], [100, 1, [100]]])("deler %i i %i", (total, n, expected) => {
+    expect(splitAmount(total, n)).toEqual(expected);
+  });
+  it("summen er alltid lik totalen", () => {
+    for (let n = 1; n <= 12; n++) expect(splitAmount(6999, n).reduce((a, b) => a + b, 0)).toBe(6999);
+  });
+});
 
-describe("budgetSummary", () => {
-  it("ganger poster per person med antall personer og deler resten likt", () => {
-    expect(budgetSummary([item(12_000), item(1_500, true)], 6)).toEqual({ total: 21_000, perPerson: 3_500 });
+describe("nextPartNumber", () => {
+  it.each([[[], 1], [["Første betaling"], 2], [["Betaling 1", "Betaling 3"], 4]] as [string[], number][])("%j → %i", (titles, n) => {
+    expect(nextPartNumber(titles.map((title) => ({ title })))).toBe(n);
   });
-  it("runder opp per person, så budsjettet alltid dekkes", () => {
-    expect(budgetSummary([item(1_000)], 3).perPerson).toBe(334);
+});
+
+describe("monthlyDates", () => {
+  it("gir samme dag hver måned, også over nyttår", () => {
+    expect(monthlyDates("2026-12-15", 3, "2027-09-15")).toEqual(["2026-12-15", "2027-01-15", "2027-02-15"]);
   });
-  it("tåler tomt budsjett og ingen personer", () => {
-    expect(budgetSummary([], 0)).toEqual({ total: 0, perPerson: 0 });
+  it("bruker siste dag i korte måneder", () => {
+    expect(monthlyDates("2027-01-31", 3, "2027-09-15")).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
+  it("går ikke forbi siste mulige frist", () => {
+    expect(monthlyDates("2027-08-01", 3, "2027-09-15")).toEqual(["2027-08-01", "2027-09-01", "2027-09-15"]);
   });
 });
 
