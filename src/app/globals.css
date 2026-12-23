@@ -27,6 +27,7 @@ html { -webkit-tap-highlight-color: transparent; }
 /* Tydelig fokusring for tastatur og skjermleser-navigasjon, synlig på både lys og mørk bakgrunn. */
 :focus-visible { outline: 3px solid var(--color-fjord-600); outline-offset: 2px; box-shadow: 0 0 0 5px #fff; border-radius: 0.75rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+button:not(:disabled) { cursor: pointer; }
 input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--color-fjord-600); flex-shrink: 0; }
 body {
   @apply bg-fjord-50 font-sans text-ink;

@@ -1,6 +1,6 @@
 // Budsjett og betaling: hvem ser hva, hvem kan krysse av, og vern av det som er betalt.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { asUser, createUser, startTestDb, type TestDb } from "./db";
+import { asUser, createUser, runMigrations, startTestDb, type TestDb } from "./db";
 
 let db: TestDb;
 let arr: string, delt: string, annen: string, fremmed: string, trip: string, inst: string;
@@ -45,6 +45,26 @@ describe("innsyn", () => {
   });
   it("en som ikke er med på turen, ser ingenting", async () => {
     expect(await counts(fremmed)).toEqual({ budsjett: 0, info: 0, delbetalinger: 0, betalt: 0 });
+  });
+});
+
+describe("totalbudsjett (0007)", () => {
+  it("regnes ut fra gamle budsjettposter, og et beløp som er satt, overskrives ikke", async () => {
+    await db.admin.query("insert into budget_items (trip_id, title, amount_kr, per_person) values ($1, 'Mat', 500, true), ($1, 'Buss', 2000, false), ($1, 'Hytte', 2000, false), ($1, 'Båt', 2000, false)", [trip]);
+    await runMigrations(db.admin);
+    const total = async () => (await db.admin.query("select per_person_kr from trip_budgets where trip_id = $1", [trip])).rows;
+    expect(await total()).toEqual([{ per_person_kr: 6500 }]); // (12000 + 3 × 2000) delt på tre, pluss 500 hver, uten avrundingsfeil
+    await asUser(db, arr, (q) => q("update trip_budgets set per_person_kr = 7000 where trip_id = $1", [trip]));
+    await runMigrations(db.admin);
+    expect(await total()).toEqual([{ per_person_kr: 7000 }]);
+  });
+
+  it("deltakeren kan verken se eller endre det", async () => {
+    const [seen, changed] = await asUser(db, delt, async (q) => [
+      (await q("select 1 from trip_budgets")).rowCount, (await q("update trip_budgets set per_person_kr = 1")).rowCount]);
+    expect([seen, changed]).toEqual([0, 0]);
+    await expect(asUser(db, fremmed, (q) => q("insert into trip_budgets (trip_id, per_person_kr) values ($1, 1)", [trip])))
+      .rejects.toThrow(/row-level security/);
   });
 });
 

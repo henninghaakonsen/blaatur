@@ -2,7 +2,7 @@
 import { refresh } from "next/cache";
 import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError, type DbError } from "@/lib/db-errors";
-import { parseKr, parseVippsNumber, parseVippsUrl } from "@/lib/payments";
+import { MAX_PARTS, parseKr, parseVippsNumber, parseVippsUrl } from "@/lib/payments";
 import type { FormState } from "@/components/action-form";
 
 // RLS avgjør hvem som får gjøre hva: bare arrangører kan endre noe her.
@@ -28,21 +28,11 @@ function done(error: DbError | null): FormState {
 }
 
 // ---- Budsjett ----
-export async function addBudgetItem(tripId: string, f: FormData): Promise<FormState> {
-  const title = text(f, "title");
+export async function saveBudget(tripId: string, f: FormData): Promise<FormState> {
   const amount = parseKr(text(f, "amount"));
-  if (!title) return { error: "Skriv hva posten gjelder." };
   if (!amount) return { error: BAD_AMOUNT };
   const { supabase } = await client();
-  return done((await supabase.from("budget_items").insert({
-    trip_id: tripId, title, amount_kr: amount, per_person: f.get("per_person") === "on",
-  })).error);
-}
-
-export async function deleteBudgetItem(id: string) {
-  const { supabase } = await client();
-  const { error } = done((await supabase.from("budget_items").delete().eq("id", id)).error);
-  if (error) throw new Error(error);
+  return done((await supabase.from("trip_budgets").upsert({ trip_id: tripId, per_person_kr: amount })).error);
 }
 
 // ---- Delbetalinger ----
@@ -63,6 +53,24 @@ export async function addInstallment(tripId: string, f: FormData): Promise<FormS
   return done((await supabase.from("payment_installments").insert({ trip_id: tripId, ...values })).error);
 }
 
+/** Lagrer flere delbetalinger i én spørring, så enten alle eller ingen blir lagret. */
+export async function addInstallments(tripId: string, f: FormData): Promise<FormState> {
+  const [titles, amounts, dates] = ["title", "amount", "due_on"].map((key) => f.getAll(key).map(String));
+  if (titles.length < 1 || titles.length > MAX_PARTS) return { error: `Velg mellom 1 og ${MAX_PARTS} betalinger.` };
+  const rows = [];
+  for (const [i, title] of titles.entries()) {
+    const part = new FormData();
+    part.set("title", title);
+    part.set("amount", amounts[i] ?? "");
+    part.set("due_on", dates[i] ?? "");
+    const { error, values } = readInstallment(part);
+    if (error) return { error: `${title}: ${error}` };
+    rows.push({ trip_id: tripId, ...values });
+  }
+  const { supabase } = await client();
+  return done((await supabase.from("payment_installments").insert(rows)).error);
+}
+
 export async function updateInstallment(id: string, f: FormData): Promise<FormState> {
   const { error, values } = readInstallment(f);
   if (error) return { error };
@@ -75,14 +83,13 @@ export async function deleteInstallment(id: string): Promise<FormState> {
   return done((await supabase.from("payment_installments").delete().eq("id", id)).error);
 }
 
-export async function setPaid(installmentId: string, userId: string, paid: boolean) {
+export async function setPaid(installmentId: string, userId: string, paid: boolean): Promise<FormState> {
   const { supabase, user } = await client();
   const table = supabase.from("installment_payments");
   // ignoreDuplicates: to arrangører kan krysse av samtidig uten at den siste får en feil.
-  const { error } = done((paid
+  return done((paid
     ? await table.upsert({ installment_id: installmentId, user_id: userId, marked_by: user.id }, { onConflict: "installment_id,user_id", ignoreDuplicates: true })
     : await table.delete().eq("installment_id", installmentId).eq("user_id", userId)).error);
-  if (error) throw new Error(error);
 }
 
 // ---- Vipps ----
