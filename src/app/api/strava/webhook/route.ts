@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { forgetStrava, stillAuthorized, syncActivity } from "@/lib/strava";
+import { confirmDeauthorization, removeActivity, syncActivity } from "@/lib/strava";
+import { isDeauthorization, parseStravaEvent, type StravaEvent } from "@/lib/strava-rules";
 import { sendPushToTrip } from "@/lib/push";
 import { km, sportLabel } from "@/lib/util";
 import { isActive, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
@@ -15,36 +16,31 @@ export async function GET(request: NextRequest) {
   return new NextResponse("Forbidden", { status: 403 });
 }
 
-type StravaEvent = {
-  object_type: "activity" | "athlete"; object_id: number; aspect_type: "create" | "update" | "delete";
-  owner_id: number; subscription_id: number; updates?: Record<string, string>;
-};
-
 // Strava krever svar innen 2 sekunder, så selve jobben gjøres etter at vi har svart.
 export async function POST(request: NextRequest) {
-  const event = (await request.json()) as StravaEvent;
-  if (process.env.STRAVA_SUBSCRIPTION_ID && String(event.subscription_id) !== process.env.STRAVA_SUBSCRIPTION_ID) {
-    return new NextResponse("ok");
-  }
-  after(() => handle(event).catch((e) => console.error("strava webhook", e)));
+  const event = parseStravaEvent(await request.json().catch(() => null));
+  if (!event) return new NextResponse("Bad Request", { status: 400 });
+  const subscription = process.env.STRAVA_SUBSCRIPTION_ID?.trim();
+  if (subscription && String(event.subscription_id) !== subscription) return new NextResponse("ok");
+  after(() => handle(event, Boolean(subscription)).catch((e) => console.error("strava webhook", e)));
   return new NextResponse("ok");
 }
 
-async function handle(event: StravaEvent) {
-  const admin = createAdminClient();
-  const { data: acc } = await admin.from("strava_accounts").select("user_id").eq("athlete_id", event.owner_id).maybeSingle();
+// Strava signerer ikke webhooks, så hendelsen kan være forfalsket. Den er derfor bare et signal om å spørre Strava selv.
+async function handle(event: StravaEvent, trustedSender: boolean) {
+  const { data: acc, error } = await createAdminClient().from("strava_accounts").select("user_id").eq("athlete_id", event.owner_id).maybeSingle();
+  if (error) throw new Error(`Kunne ikke slå opp Strava-koblingen: ${error.message}`);
   if (!acc) return;
 
-  // Strava signerer ikke webhooks, så hendelsen kan være forfalsket. Vi stoler derfor ikke på den,
-  // men spør Strava selv: frakobling sjekkes mot tokenet, sletting mot aktiviteten.
   if (event.object_type === "athlete") {
-    if (event.updates?.authorized === "false" && !(await stillAuthorized(acc.user_id))) {
-      await forgetStrava(acc.user_id);
-    }
+    if (isDeauthorization(event)) await confirmDeauthorization(acc.user_id);
     return;
   }
-  // syncActivity henter aktiviteten fra Strava og sletter den bare hvis den er borte eller privat.
-  const activity = await syncActivity(acc.user_id, event.object_id);
+  if (event.aspect_type === "delete") {
+    await removeActivity(acc.user_id, event.owner_id, event.object_id, trustedSender);
+    return;
+  }
+  const activity = await syncActivity(acc.user_id, event.owner_id, event.object_id);
   if (activity && event.aspect_type === "create") await announce(acc.user_id, activity);
 }
 

@@ -218,6 +218,27 @@ describe("trening og Strava-samtykke", () => {
 });
 
 describe("kontosletting", () => {
+  it("frakobling av Strava fjerner poeng fra Strava-økter, men ikke fra manuelle økter", async () => {
+    const bruker = await createUser(db, "Frakoblet Frode");
+    await asUser(db, bruker, (q) => q("select join_trip($1)", [code]));
+    const sq = (await db.admin.query("insert into sidequests (trip_id, title, starts_on, published) values ($1, 'Frakobling', '2027-01-01', true) returning id", [trip])).rows[0].id;
+    const task = async (km: number) => (await db.admin.query(
+      "insert into sidequest_tasks (sidequest_id, title, points, rule, criteria) values ($1, 'Løp', 10, 'workout', $2) returning id", [sq, { sum_km: km }])).rows[0].id as string;
+    const [kort, lang] = [await task(5), await task(20)];
+    await db.admin.query("insert into strava_accounts (user_id, athlete_id, access_token, refresh_token, expires_at) values ($1, 4242, 'a', 'r', now())", [bruker]);
+    await db.admin.query(`insert into workouts (user_id, source, strava_id, sport_type, distance_m, started_at)
+      values ($1, 'strava', 424201, 'Run', 15000, '2027-02-01'), ($1, 'manual', null, 'Run', 6000, '2027-02-02')`, [bruker]);
+    const done = async () => (await db.admin.query("select task_id, uses_strava from task_completions where user_id = $1 order by uses_strava", [bruker])).rows;
+    expect(await done()).toEqual([{ task_id: kort, uses_strava: false }, { task_id: lang, uses_strava: true }]);
+
+    // Samme spørringer som forgetStrava() i src/lib/strava.ts.
+    await db.admin.query("delete from workouts where user_id = $1 and source = 'strava'", [bruker]);
+    await db.admin.query("delete from strava_accounts where user_id = $1", [bruker]);
+
+    expect(await done()).toEqual([{ task_id: kort, uses_strava: false }]);
+    expect((await db.admin.query("select source from workouts where user_id = $1", [bruker])).rows).toEqual([{ source: "manual" }]);
+  });
+
   it("sletting av en deltaker fjerner medlemskap, økter, Strava-kobling, varsler og avkrysninger", async () => {
     const borte = await createUser(db, "Borte Bjørn");
     await asUser(db, borte, (q) => q("select join_trip($1)", [code]));
