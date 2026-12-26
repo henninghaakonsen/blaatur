@@ -7,17 +7,25 @@ const START = "oppstartssiden";
 const NETWORK = "nettet";
 
 let onFetch: Handler;
+let onClick: Handler;
+const matchAll = vi.fn();
+const openWindow = vi.fn();
 const match = vi.fn();
 beforeEach(() => {
   match.mockReset().mockResolvedValue(START);
   const handlers: Record<string, Handler> = {};
   runInNewContext(readFileSync("public/sw.js", "utf8"), {
-    self: { addEventListener: (type: string, handler: Handler) => { handlers[type] = handler; } },
+    self: {
+      addEventListener: (type: string, handler: Handler) => { handlers[type] = handler; },
+      location: { origin: "https://blatur.test" },
+      clients: { matchAll, openWindow },
+    },
     caches: { match },
     fetch: async () => NETWORK,
     URL,
   });
   onFetch = handlers.fetch;
+  onClick = handlers.notificationclick;
 });
 
 /** Svaret fra service workeren, eller undefined når den lar nettleseren hente siden selv. */
@@ -50,5 +58,19 @@ describe("oppstart fra hjemskjermen", () => {
     expect(await visit("/tur/1")).toBeUndefined();
     expect(await visit("/", { referrer: "https://blatur.test/profil" })).toBeUndefined();
     expect(await visit("/", { mode: "cors" })).toBeUndefined();
+  });
+});
+
+describe("klikk på varsel", () => {
+  it("henter fram appen når den ble åpnet fra hjemskjermen", async () => {
+    const focus = vi.fn();
+    matchAll.mockResolvedValue([{ url: "https://blatur.test/?apnet=1", focus }]);
+    let done: Promise<unknown> | undefined;
+
+    onClick({ notification: { close: () => {}, data: { url: "/" } }, waitUntil: (p: Promise<unknown>) => { done = p; } });
+    await done;
+
+    expect(focus).toHaveBeenCalledOnce();
+    expect(openWindow).not.toHaveBeenCalled();
   });
 });

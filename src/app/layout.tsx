@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   title: "Blåtur",
   description: "Hemmelig tur, felles trening",
   appleWebApp: { capable: true, title: "Blåtur", statusBarStyle: "default", startupImage: startupImages },
+  // Next skriver bare den nye «mobile-web-app-capable». iOS bruker oppstartsbildene når Apples egen også er satt.
+  other: { "apple-mobile-web-app-capable": "yes" },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
 };
 

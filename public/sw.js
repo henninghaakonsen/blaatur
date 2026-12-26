@@ -35,8 +35,9 @@ self.addEventListener("notificationclick", (event) => {
   const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      // Adressen er den vinduet ble åpnet med, og fra hjemskjermen er det /?apnet=1.
       for (const c of list) {
-        if (c.url === url && "focus" in c) return c.focus();
+        if (c.url.replace("/?apnet=1", "/") === url && "focus" in c) return c.focus();
       }
       return self.clients.openWindow(url);
     }),
