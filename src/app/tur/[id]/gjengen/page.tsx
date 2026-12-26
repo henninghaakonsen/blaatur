@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { getTripContext, requireUser } from "@/lib/trip";
-import { Avatar } from "@/components/ui";
+import { Avatar, PageTitle } from "@/components/ui";
 import { CopyLink } from "@/components/copy-link";
 import { removeMember, rotateInvite, setMemberRole, updateTrip } from "../actions";
 
 export default function CrewPage(props: PageProps<"/tur/[id]/gjengen">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Crew params={props.params} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><Crew params={props.params} /></Suspense>;
 }
 
 type Member = { user_id: string; role: "organizer" | "participant"; profiles: { display_name: string; avatar_url: string | null } };
@@ -28,9 +28,10 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
 
   return (
     <>
+      <PageTitle title="Gjengen" sub={`${members?.length ?? 0} er med på turen`} />
       <section className="card">
-        <h2 className="h2">Med på turen ({members?.length ?? 0})</h2>
-        <ul className="mt-2 flex flex-col divide-y divide-fjord-50">
+        <h2 className="sr-only">Med på turen</h2>
+        <ul className="flex flex-col divide-y divide-fjord-100">
           {(members ?? []).map((m) => (
             <li key={m.user_id} className="flex items-center gap-3 py-2.5">
               <Avatar name={m.profiles.display_name} url={m.profiles.avatar_url} size={40} />

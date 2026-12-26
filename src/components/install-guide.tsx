@@ -72,11 +72,11 @@ export function InstallGuide() {
         <h2 className="h2">2. Slå på varsler</h2>
         <ol className="flex flex-col gap-3 text-sm">
           <Step n={1}>Åpne Blåtur fra ikonet på hjemskjermen.</Step>
-          <Step n={2}>Gå til <b>⚙️ Profil og varsler</b> og trykk <b>🔔 Slå på varsler</b>.</Step>
+          <Step n={2}>Trykk på <b>Profil</b> øverst til høyre, og så på <b>🔔 Slå på varsler</b>.</Step>
           <Step n={3}>Trykk <b>Tillat</b> når telefonen spør.</Step>
         </ol>
         <p className="muted text-xs">Har du sagt nei ved et uhell? iPhone: Innstillinger › Varslinger › Blåtur. Android: hold inne app-ikonet › Appinfo › Varsler.</p>
-        <Link href="/profil" className="btn-ghost py-3">⚙️ Til Profil og varsler</Link>
+        <Link href="/profil" className="btn-ghost py-3">Til Profil og varsler</Link>
       </section>
     </div>
   );

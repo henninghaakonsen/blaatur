@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
 import { monthlyDates, osloToday, type Installment, type Payment, type PaymentInfo } from "@/lib/payments";
+import { PageTitle } from "@/components/ui";
 import { MyPayments } from "./my-payments";
 import { BudgetSection, InstallmentsSection, VippsSection, type Person } from "./organizer";
 
 export default function PaymentPage(props: PageProps<"/tur/[id]/betaling">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Payments params={props.params} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><Payments params={props.params} /></Suspense>;
 }
 
 type Member = { user_id: string; profiles: { display_name: string; avatar_url: string | null } };
@@ -39,6 +40,7 @@ async function Payments({ params }: { params: PageProps<"/tur/[id]/betaling">["p
 
   return (
     <>
+      <PageTitle title={isOrganizer ? "Budsjett og betaling" : "Betaling"} />
       <MyPayments installments={installments} paid={paidByMe} info={infoRes.data} today={today} isOrganizer={isOrganizer} />
       {isOrganizer && (
         <>
