@@ -1,6 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { demoAccess } from "@/lib/demo-access";
+import { createLogger } from "@/lib/log";
+import { loggedFetch } from "@/lib/supabase/logged-fetch";
+import { PAGE_HEADER, pageInfo } from "@/lib/page-info";
+
+const log = createLogger("page");
 
 // Fornyer Supabase-sesjonen på hver forespørsel og sender uinnloggede til forsiden.
 export async function proxy(request: NextRequest) {
@@ -23,11 +28,13 @@ export async function proxy(request: NextRequest) {
     url.search = `?code=${encodeURIComponent(code)}`;
     return NextResponse.redirect(url);
   }
+  request.headers.set(PAGE_HEADER, request.nextUrl.pathname); // leses av getSessionUser, som logger sidevisningen
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: loggedFetch("user") }, // viser om fornying av sesjonen feiler
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet) => {
@@ -45,6 +52,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isProtected = path.startsWith("/tur") || path.startsWith("/profil") || path.startsWith("/bli-med");
   if (!data?.claims && isProtected) {
+    log.info(pageInfo(path), "Ikke innlogget, sendt til innloggingen");
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = `?next=${encodeURIComponent(path)}`;

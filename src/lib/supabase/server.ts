@@ -1,9 +1,14 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
+import { createLogger } from "@/lib/log";
+import { PAGE_HEADER, pageInfo } from "@/lib/page-info";
+import { loggedFetch } from "@/lib/supabase/logged-fetch";
+
+const log = createLogger("page");
 
 /** Supabase-klient som kjører som innlogget bruker (RLS gjelder). */
 export async function createClient() {
@@ -13,6 +18,7 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: loggedFetch("user") },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (cookiesToSet) => {
@@ -32,18 +38,21 @@ export function createAdminClient() {
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
+    { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: loggedFetch("system") } },
   );
 }
 
 /**
  * Innlogget bruker for sider som bare leser. Signaturen på tokenet sjekkes lokalt, og svaret deles av layout og side i
  * samme forespørsel. Et tilbaketrukket token godtas til det utløper, akkurat som i RLS. Alt som endrer data bruker getUser.
+ * Kjører én gang per sidevisning (cache), så visningen logges her.
  */
 export const getSessionUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
+  const path = (await headers()).get(PAGE_HEADER);
+  if (path) log.info({ ...pageInfo(path), userId: claims?.sub, loggedIn: Boolean(claims) }, "Side vist");
   return { supabase, user: claims ? { id: claims.sub, email: claims.email } : null };
 });
 
