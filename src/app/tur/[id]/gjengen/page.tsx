@@ -16,7 +16,7 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
   const { id } = await params;
   const { supabase, user } = await requireUser();
   // RLS gir bare arrangører invitasjonskoden.
-  const [{ trip, isOrganizer }, { data: members }, { data: participantInvite }] = await Promise.all([
+  const [{ trip, isOrganizer, isPreview }, { data: members }, { data: participantInvite }] = await Promise.all([
     getTripContext(id),
     supabase.from("trip_members").select("user_id, role, profiles(display_name, avatar_url)")
       .eq("trip_id", id).order("joined_at").returns<Member[]>(),
@@ -83,7 +83,9 @@ async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params
         </>
       )}
 
-      {lastOrganizer ? (
+      {isPreview ? (
+        <p className="muted text-center text-sm">Deltakerne ser «Forlat turen» her. Den er slått av i visningen, så du ikke forlater turen på ordentlig.</p>
+      ) : lastOrganizer ? (
         <p className="muted text-center text-sm">Du er eneste arrangør. Gjør noen andre til arrangør før du forlater turen.</p>
       ) : (
         <form action={removeMember.bind(null, id, user.id)} className="text-center">

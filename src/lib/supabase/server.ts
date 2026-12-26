@@ -6,19 +6,29 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { createLogger } from "@/lib/log";
 import { PAGE_HEADER, pageInfo } from "@/lib/page-info";
+import { PREVIEW_COOKIE, previewedTrip, previewHeaders } from "@/lib/preview";
 import { loggedFetch } from "@/lib/supabase/logged-fetch";
 
 const log = createLogger("page");
 
-/** Supabase-klient som kjører som innlogget bruker (RLS gjelder). */
-export async function createClient() {
+/** Turen arrangøren ser som deltaker akkurat nå, eller null. */
+export async function getPreviewedTrip() {
+  return previewedTrip((await cookies()).get(PREVIEW_COOKIE)?.value);
+}
+
+/**
+ * Supabase-klient som kjører som innlogget bruker (RLS gjelder). Er deltakervisningen på, får brukeren bare det en deltaker
+ * får på den turen. `preview` overstyrer hvilken tur det gjelder.
+ */
+export async function createClient(preview?: string) {
   await connection(); // alltid per forespørsel, aldri forhåndsrendret
   const cookieStore = await cookies();
+  const previewed = preview ?? await getPreviewedTrip();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      global: { fetch: loggedFetch("user") },
+      global: { fetch: loggedFetch("user"), headers: previewHeaders(previewed) },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (cookiesToSet) => {
