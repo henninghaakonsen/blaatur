@@ -10,7 +10,7 @@ export default function InstallPage() {
     <div className="min-h-full pb-12">
       <TopBar maxWidth="max-w-xl" back={<BackLink />} />
       <main className="mx-auto flex max-w-xl flex-col gap-6 px-5 pt-3">
-        <PageTitle title="Installer appen" sub="Så får du varsel når det kommer hint, straffeshots og nytt i programmet." />
+        <PageTitle title="Installer appen" sub="Så får du varsel når det kommer hint, og når noen i gjengen har trent." />
         <InstallGuide />
       </main>
     </div>

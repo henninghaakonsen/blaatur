@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 
 // Veiledning for å legge Blåtur til på hjemskjermen (PWA), som trengs for push-varsler på iPhone.
 
+/** Adressen slik folk skriver den. Den sender videre til www.royeste.no. */
+const SITE_ADDRESS = "royeste.no";
+
 type Platform = "ios" | "android" | "desktop";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -49,7 +52,7 @@ export function InstallGuide() {
           <>
             {info?.iosOtherBrowser && <p className="rounded-2xl bg-sun-300/50 px-3 py-2 text-sm">Du bruker en annen nettleser enn Safari. Det går fint på nyere iPhone, men får du ikke valget, åpne siden i <b>Safari</b>.</p>}
             <ol className="flex flex-col gap-3 text-sm">
-              <Step n={1}>Åpne <b>blaatur-ten.vercel.app</b> i <b>Safari</b>.</Step>
+              <Step n={1}>Åpne <b>{SITE_ADDRESS}</b> i <b>Safari</b>.</Step>
               <Step n={2}>Trykk på <b>Del</b>-knappen <span className="rounded bg-fjord-50 px-1.5">⬆︎</span> nederst (eller øverst på iPad). Ser du den ikke, trykk på <b>•••</b> først.</Step>
               <Step n={3}>Bla ned og velg <b>Legg til på Hjem-skjerm</b>.</Step>
               <Step n={4}>Trykk <b>Legg til</b>. Åpne Blåtur fra ikonet på hjemskjermen fra nå av.</Step>
@@ -60,7 +63,7 @@ export function InstallGuide() {
           <>
             {canPrompt && <button onClick={async () => { await deferred?.prompt(); deferred = null; setCanPrompt(false); }} className="btn">📲 Installer Blåtur</button>}
             <ol className="flex flex-col gap-3 text-sm">
-              <Step n={1}>Åpne <b>blaatur-ten.vercel.app</b> i <b>Chrome</b>.</Step>
+              <Step n={1}>Åpne <b>{SITE_ADDRESS}</b> i <b>Chrome</b>.</Step>
               <Step n={2}>Trykk på menyen <b>⋮</b> øverst til høyre.</Step>
               <Step n={3}>Velg <b>Installer app</b> (eller <b>Legg til på startsiden</b>).</Step>
               <Step n={4}>Bekreft med <b>Installer</b>. Blåtur dukker opp blant appene dine.</Step>
