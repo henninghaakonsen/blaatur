@@ -1,11 +1,12 @@
 "use client";
 import { useEffect } from "react";
+import { isInstalledOnIphone } from "@/lib/saved-home";
 
 const START_CACHE = "oppstart";
 
 /** Lagrer siden sw.js viser mens appen starter. Bare i installert app på iPhone, Android lager sin egen oppstartsskjerm. */
 async function saveStartPage() {
-  if (!("standalone" in navigator) || navigator.standalone !== true || !("caches" in window)) return;
+  if (!isInstalledOnIphone()) return;
   const cache = await caches.open(START_CACHE);
   await cache.add("/oppstart/start.html");
 }

@@ -7,6 +7,7 @@ import { GoogleLogin } from "@/components/google-login";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
 import { SubmitButton } from "@/components/pending";
+import { ForgetSavedHome, SavedHome } from "@/components/saved-home";
 import { joinTrip } from "./actions";
 import { CreateTripForm } from "@/components/create-trip-form";
 import { daysUntil, fmtDate, safeNext } from "@/lib/util";
@@ -48,6 +49,16 @@ async function HomeProfileLink() {
 
 type TripRow = { role: "organizer" | "participant"; trips: { id: string; name: string; starts_on: string; ends_on: string } };
 
+async function loadTrips(supabase: Awaited<ReturnType<typeof getSessionUser>>["supabase"], userId: string) {
+  const { data } = await supabase
+    .from("trip_members")
+    .select("role, trips(id, name, starts_on, ends_on)")
+    .eq("user_id", userId)
+    .returns<TripRow[]>();
+  const trips = (data ?? []).sort((a, b) => a.trips.starts_on.localeCompare(b.trips.starts_on));
+  return { trips, loadedAt: Date.now() };
+}
+
 async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const sp = await searchParams;
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -62,6 +73,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
   if (!user) {
     return (
       <section className="card flex flex-col gap-4">
+        <ForgetSavedHome />
         <ul className="flex flex-col gap-3 text-sm">
           <li className="flex gap-3"><span className="text-xl">🤫</span><span><b>Arrangørene</b> legger plan, aktiviteter og pakkeliste. Ingen andre ser det.</span></li>
           <li className="flex gap-3"><span className="text-xl">🔍</span><span><b>Hint</b> slippes litt etter litt, med varsel på mobilen.</span></li>
@@ -76,12 +88,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
     );
   }
 
-  const { data } = await supabase
-    .from("trip_members")
-    .select("role, trips(id, name, starts_on, ends_on)")
-    .eq("user_id", user.id)
-    .returns<TripRow[]>();
-  const trips = (data ?? []).sort((a, b) => a.trips.starts_on.localeCompare(b.trips.starts_on));
+  const { trips, loadedAt } = await loadTrips(supabase, user.id);
 
   return (
     <>
@@ -127,6 +134,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <LogoutButton email={user.email} />
       </section>
       <InstallBanner />
+      <SavedHome renderedAt={loadedAt} />
     </>
   );
 }
