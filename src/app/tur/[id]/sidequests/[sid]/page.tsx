@@ -6,9 +6,10 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { describeCriteria, repeatsWeekly } from "@/lib/task-rules";
 import { boardTotal, boardValue, sidequestEnd, sortBoard, usesWorkouts, type BoardMetric, type Sidequest, type Task } from "@/lib/sidequests";
+import { ActionForm } from "@/components/action-form";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
 import { Avatar, Chevron, Empty, ProgressRing, SectionTitle, SPORT_EMOJI } from "@/components/ui";
-import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask } from "../../actions";
+import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask, updateSidequestDates } from "../../actions";
 
 type P = PageProps<"/tur/[id]/sidequests/[sid]">;
 
@@ -65,6 +66,20 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
             </form>
             <form action={deleteSidequest.bind(null, id, sid)}><button className="chip bg-red-50 text-red-600">Slett sidequest</button></form>
           </div>
+        )}
+        {isOrganizer && (
+          <details className="mt-3 rounded-2xl bg-fjord-50 p-4">
+            <summary className="cursor-pointer font-semibold text-fjord-700">📅 Endre datoer</summary>
+            <div className="mt-3">
+              <ActionForm action={updateSidequestDates.bind(null, id, sid)} submitLabel="Lagre datoer">
+                <div className="grid grid-cols-2 gap-3">
+                  <label><span className="label">Fra</span><input type="date" name="starts_on" required defaultValue={sq.starts_on} className="input bg-white" /></label>
+                  <label><span className="label">Til (valgfritt)</span><input type="date" name="ends_on" max={trip.ends_on} defaultValue={sq.ends_on ?? ""} className="input bg-white" /></label>
+                </div>
+                <p className="text-xs text-slate-600">Uten sluttdato varer den til dagen før turen. Økter i perioden teller, også de som allerede er registrert.</p>
+              </ActionForm>
+            </div>
+          </details>
         )}
       </section>
 

@@ -21,6 +21,22 @@ export const sidequestEnd = (sq: Pick<Sidequest, "ends_on">, tripStartsOn: strin
   return d.toISOString().slice(0, 10);
 };
 
+const isDate = (v: string | null): v is string => {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v; // avviser også 31. februar
+};
+
+/** Feilmelding når datoene ikke kan lagres, ellers null. Tom sluttdato betyr at sidequesten varer til dagen før turen. */
+export function checkSidequestDates(startsOn: string | null, endsOn: string | null, tripStartsOn: string): string | null {
+  if (!isDate(startsOn)) return "Velg en gyldig startdato.";
+  if (endsOn === null) {
+    return startsOn < tripStartsOn ? null : "Uten sluttdato må sidequesten starte før turen. Velg en tidligere startdato eller en sluttdato.";
+  }
+  if (!isDate(endsOn)) return "Velg en gyldig sluttdato, eller la feltet stå tomt.";
+  return endsOn < startsOn ? "Sluttdatoen må være samme dag som eller etter startdatoen." : null;
+}
+
 export const isActive = (sq: Pick<Sidequest, "starts_on" | "ends_on">, tripStartsOn: string, today = new Date().toISOString().slice(0, 10)) =>
   sq.starts_on <= today && sidequestEnd(sq, tripStartsOn) >= today;
 

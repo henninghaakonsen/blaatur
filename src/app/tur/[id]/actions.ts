@@ -6,6 +6,9 @@ import { getUser } from "@/lib/supabase/server";
 import { notifyDueHints } from "@/lib/push";
 import { osloToUtc } from "@/lib/util";
 import { createLogger } from "@/lib/log";
+import { friendlyDbError } from "@/lib/db-errors";
+import { checkSidequestDates } from "@/lib/sidequests";
+import type { FormState } from "@/components/action-form";
 
 const log = createLogger("trip");
 
@@ -138,6 +141,25 @@ export async function createSidequest(tripId: string, f: FormData) {
   }).select("id").single();
   done(error);
   redirect(`/tur/${tripId}/sidequests/${data!.id}`);
+}
+/** Feil returneres som tekst, så arrangøren ser hva som er galt i skjemaet. Databasen regner ut poengene på nytt (0008). */
+export async function updateSidequestDates(tripId: string, id: string, f: FormData): Promise<FormState> {
+  const { supabase, user, check } = await db("updateSidequestDates", { tripId, sidequestId: id });
+  const failed = (error: { code?: string; message: string }): FormState => {
+    log.error({ action: "updateSidequestDates", userId: user.id, tripId, sidequestId: id, err: error }, "Handlingen feilet");
+    return { error: friendlyDbError(error) };
+  };
+  const { data: trip, error: tripError } = await supabase.from("trips").select("starts_on").eq("id", tripId).single<{ starts_on: string }>();
+  if (tripError) return failed(tripError);
+  const dates = { starts_on: str(f, "starts_on"), ends_on: str(f, "ends_on") };
+  const invalid = checkSidequestDates(dates.starts_on, dates.ends_on, trip.starts_on);
+  if (invalid) return { error: invalid };
+  const { data, error } = await supabase.from("sidequests").update(dates).eq("id", id).eq("trip_id", tripId).select("id");
+  if (error) return failed(error);
+  // RLS gir null rader, ikke feil, når brukeren ikke er arrangør.
+  if (!data.length) return { error: "Bare arrangører kan endre datoene." };
+  check(null);
+  return {};
 }
 export async function setSidequestPublished(id: string, published: boolean) {
   const { supabase, check } = await db(published ? "publishSidequest" : "unpublishSidequest", { sidequestId: id });
