@@ -1,21 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { detectPlatform, type Platform } from "@/lib/platform";
 
 // Veiledning for å legge Blåtur til på hjemskjermen (PWA), som trengs for push-varsler på iPhone.
 
 /** Adressen slik folk skriver den. Den sender videre til www.royeste.no. */
 const SITE_ADDRESS = "royeste.no";
 
-type Platform = "ios" | "android" | "desktop";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
-
-function detect(): { platform: Platform; standalone: boolean; iosOtherBrowser: boolean } {
-  const ua = navigator.userAgent;
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-  return { platform: ios ? "ios" : /Android/.test(ua) ? "android" : "desktop", standalone, iosOtherBrowser: ios && /CriOS|FxiOS|EdgiOS/.test(ua) };
-}
 
 let deferred: InstallPrompt | null = null;
 if (typeof window !== "undefined") {
@@ -27,11 +20,11 @@ const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
 );
 
 export function InstallGuide() {
-  const [info, setInfo] = useState<ReturnType<typeof detect> | null>(null);
+  const [info, setInfo] = useState<ReturnType<typeof detectPlatform> | null>(null);
   const [tab, setTab] = useState<Platform>("ios");
   const [canPrompt, setCanPrompt] = useState(false);
   useEffect(() => {
-    const d = detect();
+    const d = detectPlatform();
     // Leser nettleseren etter første render (komponenten rendres også på serveren).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInfo(d); setTab(d.platform === "desktop" ? "ios" : d.platform); setCanPrompt(!!deferred);
@@ -91,7 +84,7 @@ const DISMISS_KEY = "blatur-install-dismissed";
 export function InstallBanner() {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const d = detect();
+    const d = detectPlatform();
     const dismissed = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShow(!d.standalone && d.platform !== "desktop" && Date.now() - dismissed > 7 * 86_400_000 && !location.pathname.startsWith("/installer"));
