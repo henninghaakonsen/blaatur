@@ -13,7 +13,7 @@ const CONCURRENT_REFRESH_GRACE_MS = 2_000;
 const STALE_DAYS = 30;
 const STALE_BATCH = 10;
 const BACKFILL_PAGE_SIZE = 200; // Stravas maksimum, gir færrest kall
-const BACKFILL_MAX_PAGES = 3;
+const BACKFILL_MAX_PAGES = 4;
 const BACKFILL_MAX_USAGE = 0.8;
 
 type TokenResponse = { access_token: string; refresh_token: string; expires_at: number; athlete?: { id: number } };
@@ -164,7 +164,7 @@ export async function syncActivity(userId: string, athleteId: number, activityId
     await deleteActivity(userId, activityId);
     return null;
   }
-  if (!res.ok) throw new Error(`Strava svarte ${res.status} for en aktivitet`);
+  if (!res.ok) throw new Error(`Strava svarte ${res.status} for en aktivitet: ${await res.text()}`);
   const activity = (await res.json()) as StravaActivity;
   if (activity.athlete?.id !== athleteId) return null;
   if (isPrivate(activity)) {
@@ -237,11 +237,11 @@ export async function backfill(userId: string, after: Date) {
   for (let page = 1; page <= BACKFILL_MAX_PAGES; page++) {
     const res = await stravaGet(userId, `/athlete/activities?after=${Math.floor(after.getTime() / 1000)}&per_page=${BACKFILL_PAGE_SIZE}&page=${page}`);
     if (!res) break;
-    if (!res.ok) throw new Error(`Strava svarte ${res.status} for historikk`);
+    if (!res.ok) throw new Error(`Strava svarte ${res.status} for historikk: ${await res.text()}`);
     const activities = (await res.json()) as StravaActivity[];
+    if (!activities.length) break; // en side kan være kortere enn per_page uten å være den siste
     if (!(await saveActivities(userId, activities))) break;
     count += activities.length;
-    if (activities.length < BACKFILL_PAGE_SIZE) break;
     const { quarter, day } = rateLimitUsage(res.headers);
     if (Math.max(quarter, day) >= BACKFILL_MAX_USAGE) {
       console.warn("Stopper henting av Strava-historikk for å spare kvote til webhooks");

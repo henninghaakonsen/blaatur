@@ -148,9 +148,20 @@ describe("aktiviteter", () => {
   });
 
   it("hopper over urimelige økter i historikken, men tar med resten", async () => {
-    replies.api = [() => json([activity(5), activity(6, { distance: 9_000_000 })])];
+    replies.api = [() => json([activity(5), activity(6, { distance: 9_000_000 })]), () => json([])];
     await settle(strava.backfill(ME, new Date()));
     expect(tables.workouts.map((w) => w.strava_id)).toEqual([1, null, 5]);
+  });
+
+  it("fortsetter til neste side selv om en side ikke er full", async () => {
+    replies.api = [() => json([activity(5)]), () => json([activity(6)]), () => json([])];
+    expect(await settle(strava.backfill(ME, new Date()))).toBe(2);
+    expect(tables.workouts.map((w) => w.strava_id)).toEqual([1, null, 5, 6]);
+  });
+
+  it("tar med Stravas forklaring i feilen", async () => {
+    replies.api = [() => json({ errors: [{ field: "after" }] }, 400)];
+    await expect(settle(strava.backfill(ME, new Date()))).rejects.toThrow(/400.*after/);
   });
 
   it("lar ingen Strava-økter ligge igjen når brukeren kobler fra under henting", async () => {
