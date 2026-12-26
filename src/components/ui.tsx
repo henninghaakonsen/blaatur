@@ -13,6 +13,11 @@ export function Avatar({ name, url, size = 36 }: { name: string; url?: string | 
   return <span style={style} className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ring-2 ring-white ${color}`}>{initials}</span>;
 }
 
+/** Sola i headere. Legges bak fjellene, så den leses som landskap og ikke som en knapp. */
+export function Sun({ className = "" }: { className?: string }) {
+  return <div className={`absolute rounded-full bg-sun-400 opacity-90 ${className}`} aria-hidden />;
+}
+
 /** Fjellsilhuett brukt i headere. */
 export function Mountains({ className = "" }: { className?: string }) {
   return (

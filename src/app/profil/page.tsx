@@ -81,7 +81,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
 
   return (
     <>
-      {msg && <p className="rounded-2xl bg-sun-300/50 px-4 py-3 text-sm font-medium text-fjord-950">{msg}</p>}
+      {msg && <p role="status" className="rounded-3xl bg-sun-100 px-5 py-4 text-sm font-medium text-fjord-950 shadow-sm">{msg}</p>}
       <section className="card">
         <h2 className="h2 mb-3">Navn</h2>
         <form action={saveName} className="flex gap-2">

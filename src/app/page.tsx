@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getUser } from "@/lib/supabase/server";
-import { Empty, Mountains } from "@/components/ui";
+import { Empty, Mountains, Sun } from "@/components/ui";
+import { ProfileLink, type HeaderProfile } from "@/components/profile-link";
 import { GoogleLogin } from "@/components/google-login";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
@@ -12,11 +13,14 @@ import { daysUntil, fmtDate, safeNext } from "@/lib/util";
 export default function Home(props: PageProps<"/">) {
   return (
     <div className="min-h-full pb-28">
-      <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 via-fjord-900 to-fjord-700 pb-16 pt-[max(env(safe-area-inset-top),2.5rem)] text-white">
+      <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 via-fjord-900 to-fjord-700 pb-20 pt-[max(env(safe-area-inset-top),2.5rem)] text-white">
+        <Sun className="bottom-8 right-10 h-12 w-12" />
         <Mountains className="absolute inset-x-0 bottom-0 h-24 w-full text-fjord-950" />
-        <div className="absolute right-8 top-8 h-14 w-14 rounded-full bg-sun-400 opacity-90" aria-hidden />
         <div className="relative mx-auto max-w-xl px-5">
-          <p className="eyebrow text-sun-300">Blåtur</p>
+          <div className="flex min-h-11 items-center justify-between">
+            <p className="eyebrow text-sun-300">Blåtur</p>
+            <Suspense fallback={null}><HomeProfileLink /></Suspense>
+          </div>
           <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">Hemmelig tur.<br />Felles utfordringer.</h1>
         </div>
       </header>
@@ -30,6 +34,15 @@ export default function Home(props: PageProps<"/">) {
       </main>
     </div>
   );
+}
+
+/** Vises bare for innloggede. Egen Suspense, så toppen ikke venter på databasen. */
+async function HomeProfileLink() {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
+  const { supabase, user } = await getUser();
+  if (!user) return null;
+  const { data: profile } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle<HeaderProfile>();
+  return <ProfileLink profile={profile} />;
 }
 
 type TripRow = { role: "organizer" | "participant"; trips: { id: string; name: string; starts_on: string; ends_on: string } };
@@ -74,7 +87,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between rounded-3xl bg-white px-5 py-3 shadow-sm">
           <h2 className="h2">Turene dine</h2>
-          <div className="flex gap-2"><Link href="/installer" className="btn-ghost" aria-label="Installer appen">📲</Link><Link href="/profil" className="btn-ghost">⚙️ Profil og varsler</Link></div>
+          <Link href="/installer" className="btn-ghost">📲 Installer appen</Link>
         </div>
         {trips.length === 0 && <div className="card"><Empty icon="🧭">Du er ikke med på noen tur ennå. Bli med via en kode, eller lag en ny.</Empty></div>}
         {trips.map(({ role, trips: t }) => {

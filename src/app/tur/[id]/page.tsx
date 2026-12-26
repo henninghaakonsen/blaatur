@@ -82,7 +82,7 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
         <SectionTitle title="Hint" sub={isOrganizer ? undefined : "Arrangørene slipper litt etter litt"}
           action={isOrganizer && <Link href={`/tur/${id}/hint`} className="btn-ghost">Administrer</Link>} />
         {(hints ?? []).length === 0 ? (
-          <Empty icon="🔍">Ingen hint ennå. Slå på varsler under Profil, så får du beskjed når det kommer.</Empty>
+          <Empty icon="🔍">Ingen hint ennå. <Link href="/profil" className="font-semibold text-fjord-600 underline">Slå på varsler</Link>, så får du beskjed når det kommer.</Empty>
         ) : (
           <ul className="flex flex-col gap-3">
             {hints!.map((h, i) => (
