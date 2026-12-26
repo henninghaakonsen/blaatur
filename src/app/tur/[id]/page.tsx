@@ -6,6 +6,8 @@ import { buildJourney, type JourneyStop, tripPhase } from "@/lib/journey";
 import { notifyDueHints } from "@/lib/push";
 import { Countdown, JourneyTimeline } from "@/components/journey";
 import { Chevron, ProgressRing } from "@/components/ui";
+import type { Completion, Task } from "@/lib/sidequests";
+import { summarizeTasks } from "@/lib/weekly-progress";
 import { osloToday, type Installment } from "@/lib/payments";
 
 export default function TripPage(props: PageProps<"/tur/[id]">) {
@@ -24,17 +26,16 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
   const [{ trip, isOrganizer }, { data: hints }, { data: sqs }, { count: packCount }, { data: installments }, { data: myPayments, error: paymentsError }, { data: mine }] = await Promise.all([
     getTripContext(id),
     supabase.from("hints").select("id, body, publish_at").eq("trip_id", id),
-    supabase.from("sidequests").select("id, title, emoji, published, sidequest_tasks(id)").eq("trip_id", id).order("sort").order("created_at")
+    supabase.from("sidequests").select("id, title, emoji, published, sidequest_tasks(id, points, criteria)").eq("trip_id", id).order("sort").order("created_at")
       .returns<SidequestSummary[]>(),
     supabase.from("packing_items").select("id", { count: "exact", head: true }).eq("trip_id", id),
     supabase.from("payment_installments").select("id, title, amount_kr, due_on").eq("trip_id", id).order("due_on").order("created_at").returns<Installment[]>(),
     supabase.from("installment_payments").select("installment_id").eq("user_id", user.id),
-    supabase.from("task_completions").select("task_id").eq("user_id", user.id),
+    supabase.from("task_completions").select("task_id, periods").eq("user_id", user.id).returns<Pick<Completion, "task_id" | "periods">[]>(),
   ]);
   // Sender varsler for planlagte hint som har passert tidspunktet (i tillegg til cron). Først etter at medlemskapet er bekreftet.
   after(() => notifyDueHints().catch(() => {}));
   const paid = new Set((myPayments ?? []).map((p) => p.installment_id as string));
-  const doneIds = new Set((mine ?? []).map((c) => c.task_id as string));
   const now = new Date();
   const today = osloToday(now);
   const phase = tripPhase(trip, today);
@@ -55,7 +56,7 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
             {!journey.past.some((s) => s.kind === "hint") && phase === "before" && (
               <p className="text-[15px]">Ingen hint ennå. <Link href="/profil" className="font-semibold text-fjord-600 underline">Slå på varsler</Link>, så får du beskjed når det kommer.</p>
             )}
-            {(sqs ?? []).map((sq) => <SidequestRow key={sq.id} sq={sq} tripId={id} doneIds={doneIds} />)}
+            {(sqs ?? []).map((sq) => <SidequestRow key={sq.id} sq={sq} tripId={id} completions={mine ?? []} />)}
             {isOrganizer && !paymentsError && (
               <Link href={`/tur/${id}/betaling`} className="panel card-link flex min-h-14 items-center gap-3 px-4 font-semibold">
                 <span className="flex-1">Budsjett og betaling</span><Chevron className="text-slate-600" />
@@ -68,17 +69,16 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
   );
 }
 
-type SidequestSummary = { id: string; title: string; emoji: string; published: boolean; sidequest_tasks: { id: string }[] };
+type SidequestSummary = { id: string; title: string; emoji: string; published: boolean; sidequest_tasks: Pick<Task, "id" | "points" | "criteria">[] };
 
-function SidequestRow({ sq, tripId, doneIds }: { sq: SidequestSummary; tripId: string; doneIds: ReadonlySet<string> }) {
-  const tasks = sq.sidequest_tasks;
-  const done = tasks.filter((t) => doneIds.has(t.id)).length;
+function SidequestRow({ sq, tripId, completions }: { sq: SidequestSummary; tripId: string; completions: Pick<Completion, "task_id" | "periods">[] }) {
+  const summary = summarizeTasks(sq.sidequest_tasks, completions);
   return (
     <Link href={`/tur/${tripId}/sidequests/${sq.id}`} className="panel card-link flex items-center gap-3 px-4 py-3">
-      <ProgressRing value={done} max={tasks.length}>{sq.emoji}</ProgressRing>
+      <ProgressRing value={summary.done} max={summary.total}>{sq.emoji}</ProgressRing>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</span>
-        <span className="muted block">{done} av {tasks.length} oppgaver</span>
+        <span className="muted block">{summary.text}</span>
       </span>
       <Chevron className="text-slate-600" />
     </Link>

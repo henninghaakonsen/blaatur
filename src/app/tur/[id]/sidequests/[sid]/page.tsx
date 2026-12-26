@@ -4,8 +4,11 @@ import { notFound } from "next/navigation";
 import { getTripContext, requireUser } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
-import { describeCriteria, repeatsWeekly } from "@/lib/task-rules";
+import { describeCriteria, repeatsWeekly, type SimpleWorkout } from "@/lib/task-rules";
+import { summarizeTasks, weeksHistoryStart } from "@/lib/weekly-progress";
+import { osloToday } from "@/lib/payments";
 import { boardTotal, boardValue, sidequestEnd, sortBoard, usesWorkouts, type BoardMetric, type Sidequest, type Task } from "@/lib/sidequests";
+import { WeeklyTasks } from "@/components/weekly-tasks";
 import { ActionForm } from "@/components/action-form";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
 import { Avatar, Chevron, Empty, ProgressRing, SectionTitle, SPORT_EMOJI } from "@/components/ui";
@@ -34,7 +37,8 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
   const period = sp.periode === "uke" ? "uke" : "totalt";
   const metric: BoardMetric = sp.vis === "minutter" ? "minutter" : "km";
   const { supabase, user } = await requireUser();
-  const [{ trip, isOrganizer }, { data: sq }, { data: tasks }, { data: memberIds }, { data: done }, { data: points }] = await Promise.all([
+  const today = osloToday();
+  const [{ trip, isOrganizer }, { data: sq }, { data: tasks }, { data: memberIds }, { data: done }, { data: points }, { data: myWorkouts }] = await Promise.all([
     getTripContext(id),
     supabase.from("sidequests").select("*").eq("id", sid).eq("trip_id", id).maybeSingle<Sidequest>(),
     supabase.from("sidequest_tasks").select("*").eq("sidequest_id", sid).order("sort").order("created_at").returns<Task[]>(),
@@ -42,21 +46,26 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
     supabase.from("task_completions").select("task_id, user_id, source, periods, profiles(display_name, avatar_url), sidequest_tasks!inner(sidequest_id)")
       .eq("sidequest_tasks.sidequest_id", sid).returns<Done[]>(),
     supabase.rpc("sidequest_points", { p_sidequest: sid }) as unknown as Promise<{ data: PointsRow[] | null }>,
+    // Egne økter i ukene som vises under «Hver uke». +02:00 er tidligst mulige midnatt i Norge, og weeklyProgress plasserer øktene i riktig uke.
+    supabase.from("workouts").select("sport_type, distance_m, moving_time_s, started_at").eq("user_id", user.id)
+      .gte("started_at", `${weeksHistoryStart(today)}T00:00:00+02:00`).returns<SimpleWorkout[]>(),
   ]);
   if (!sq) notFound();
   const until = sidequestEnd(sq, trip.starts_on);
-  const doneCount = new Set((done ?? []).filter((c) => c.user_id === user.id).map((c) => c.task_id)).size;
+  const summary = summarizeTasks(tasks ?? [], (done ?? []).filter((c) => c.user_id === user.id));
+  const weekly = (tasks ?? []).filter((t) => repeatsWeekly(t.criteria));
+  const once = (tasks ?? []).filter((t) => !repeatsWeekly(t.criteria));
 
   return (
     <>
       <Link href={`/tur/${id}/sidequests`} className="-mb-4 -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-fjord-700"><Chevron direction="left" /> Alle sidequests</Link>
       <section className="card">
         <div className="flex items-center gap-4">
-          <ProgressRing value={doneCount} max={(tasks ?? []).length}>{sq.emoji}</ProgressRing>
+          <ProgressRing value={summary.done} max={summary.total}>{sq.emoji}</ProgressRing>
           <div className="flex-1">
             <h1 className="h1">{sq.title}</h1>
             {sq.description && <p className="muted">{sq.description}</p>}
-            <p className="muted">{doneCount} av {(tasks ?? []).length} oppgaver, {fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
+            <p className="muted">{summary.text}, {fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
           </div>
         </div>
         {isOrganizer && (
@@ -83,10 +92,15 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         )}
       </section>
 
-      <section className="card">
-        <SectionTitle title="Oppgaver" sub={(tasks ?? []).some((t) => t.rule === "workout") ? "⚡-oppgaver løses automatisk av treningsøkter, fra Strava eller registrert her" : undefined} />
+      {weekly.length > 0 && (
+        <WeeklyTasks tasks={weekly} completions={done ?? []} workouts={myWorkouts ?? []} userId={user.id} from={sq.starts_on} to={until} today={today}
+          action={(t) => isOrganizer && <form action={deleteTask.bind(null, t.id)}><button className="btn-icon -mr-2 -mt-2" aria-label={`Slett ${t.title}`}>✕</button></form>} />
+      )}
+
+      {(once.length > 0 || !weekly.length || isOrganizer) && <section className="card">
+        <SectionTitle title={weekly.length ? "Én gang" : "Oppgaver"} sub={once.some((t) => t.rule === "workout") ? "⚡-oppgaver løses automatisk av treningsøkter, fra Strava eller registrert her" : undefined} />
         <ul className="flex flex-col divide-y divide-fjord-100">
-          {(tasks ?? []).map((t) => {
+          {once.map((t) => {
             const mine = (done ?? []).find((c) => c.task_id === t.id && c.user_id === user.id);
             const others = (done ?? []).filter((c) => c.task_id === t.id && c.user_id !== user.id);
             const box = `mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${mine ? "bg-fjord-600 text-white" : "bg-white ring-2 ring-inset ring-slate-400"}`;
@@ -101,7 +115,6 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                   <p className={`font-semibold ${mine ? "text-slate-600" : ""}`}>{t.title}</p>
                   {t.description && <p className="text-sm text-slate-700">{t.description}</p>}
                   <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : "Kryss av selv når du har gjort det"}</p>
-                  {mine && repeatsWeekly(t.criteria) && <p className="text-xs font-semibold text-fjord-700">Klart {mine.periods} {mine.periods === 1 ? "uke" : "uker"} · {mine.periods * t.points}p</p>}
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
@@ -114,7 +127,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
               </li>
             );
           })}
-          {!(tasks ?? []).length && <Empty icon="📝">Ingen oppgaver ennå.</Empty>}
+          {!once.length && <Empty icon="📝">{weekly.length ? "Ingen engangsoppgaver ennå." : "Ingen oppgaver ennå."}</Empty>}
         </ul>
         {isOrganizer && (
           <details className="mt-3 rounded-2xl bg-fjord-50 p-4">
@@ -148,7 +161,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
             </form>
           </details>
         )}
-      </section>
+      </section>}
 
       <section className="card">
         <SectionTitle title="Poengliste" />
