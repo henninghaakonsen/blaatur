@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { NEXT_COOKIE } from "@/lib/util";
+
+// Supabase-klienten er stor og trengs bare her. Den hentes når knappen vises, ikke av alle som åpner forsiden.
+const loadClient = () => import("@/lib/supabase/client");
 
 /**
  * Google stopper innlogging i innebygde nettlesere (Messenger, Instagram, Snapchat, Facebook, LinkedIn osv.)
@@ -27,6 +29,7 @@ export function GoogleLogin({ next = "/" }: { next?: string }) {
     // Leser nettleseren etter første render (komponenten rendres også på serveren).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInApp(inAppBrowser(navigator.userAgent));
+    loadClient().catch(() => {}); // hentes på forhånd; feiler det, prøver login() igjen
   }, []);
 
   async function login() {
@@ -35,11 +38,13 @@ export function GoogleLogin({ next = "/" }: { next?: string }) {
     // Husk målet (f.eks. /bli-med/<kode>) i 10 minutter i tilfelle Supabase sender oss tilbake uten ?next=.
     const secure = location.protocol === "https:" ? "; secure" : "";
     document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax${secure}`;
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
-    });
-    if (error) {
+    const started = await loadClient()
+      .then(({ createClient }) => createClient().auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+      }))
+      .then(({ error }) => !error, () => false);
+    if (!started) {
       setError("Fikk ikke startet innloggingen. Sjekk nettet og prøv igjen.");
       setBusy(false);
     }

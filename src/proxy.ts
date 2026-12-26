@@ -38,11 +38,13 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  const { data } = await supabase.auth.getUser();
+  // getClaims fornyer sesjonen ved behov og sjekker signaturen lokalt, uten et kall til Supabase per forespørsel.
+  // Med eldre, symmetriske nøkler (HS256) faller den selv tilbake til getUser.
+  const { data } = await supabase.auth.getClaims();
 
   const path = request.nextUrl.pathname;
   const isProtected = path.startsWith("/tur") || path.startsWith("/profil") || path.startsWith("/bli-med");
-  if (!data.user && isProtected) {
+  if (!data?.claims && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = `?next=${encodeURIComponent(path)}`;

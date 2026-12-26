@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { after } from "next/server";
 import { daysUntil, fmtDate } from "@/lib/util";
 import { notifyDueHints } from "@/lib/push";
@@ -18,24 +18,24 @@ export default function TripPage(props: PageProps<"/tur/[id]">) {
 
 async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }) {
   const { id } = await params;
-  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
-  // Sender varsler for planlagte hint som har passert tidspunktet (i tillegg til cron).
-  after(() => notifyDueHints().catch(() => {}));
+  const { supabase, user } = await requireUser();
   const nowIso = new Date().toISOString();
-  const [{ data: hints }, { data: sqs }, { data: scheduled }, { data: planCount }] = await Promise.all([
+  // Alt hentes samtidig. RLS gir deltakere tomme svar på planlagte hint og planpunkter.
+  // Betaling ligger som et kort her og ikke i bunnmenyen, som er full på smale skjermer.
+  const [{ trip, isOrganizer }, { data: hints }, { data: sqs }, { data: scheduled }, { data: planCount }, { data: installments }, { data: myPayments, error: paymentsError }, { data: mine }] = await Promise.all([
+    getTripContext(id),
     supabase.from("hints").select("id, body, publish_at").eq("trip_id", id).lte("publish_at", nowIso).order("publish_at", { ascending: false }),
     supabase.from("sidequests").select("id, title, emoji, published, sidequest_tasks(id, points)").eq("trip_id", id).order("sort").order("created_at")
       .returns<{ id: string; title: string; emoji: string; published: boolean; sidequest_tasks: { id: string; points: number }[] }[]>(),
-    isOrganizer ? supabase.from("hints").select("id").eq("trip_id", id).gt("publish_at", nowIso) : Promise.resolve({ data: [] }),
-    isOrganizer ? supabase.from("plan_items").select("id").eq("trip_id", id) : Promise.resolve({ data: [] }),
-  ]);
-  // Betaling ligger som et kort her og ikke i bunnmenyen, som er full på smale skjermer.
-  const [{ data: installments }, { data: myPayments, error: paymentsError }] = await Promise.all([
+    supabase.from("hints").select("id").eq("trip_id", id).gt("publish_at", nowIso),
+    supabase.from("plan_items").select("id").eq("trip_id", id),
     supabase.from("payment_installments").select("id, title, amount_kr, due_on").eq("trip_id", id).order("due_on").order("created_at").returns<Installment[]>(),
     supabase.from("installment_payments").select("installment_id").eq("user_id", user.id),
+    supabase.from("task_completions").select("task_id").eq("user_id", user.id),
   ]);
+  // Sender varsler for planlagte hint som har passert tidspunktet (i tillegg til cron). Først etter at medlemskapet er bekreftet.
+  after(() => notifyDueHints().catch(() => {}));
   const paidIds = new Set((myPayments ?? []).map((p) => p.installment_id as string));
-  const { data: mine } = await supabase.from("task_completions").select("task_id").eq("user_id", user.id);
   const doneIds = new Set((mine ?? []).map((c) => c.task_id as string));
   const d = daysUntil(trip.starts_on);
 

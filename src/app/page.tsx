@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getUser } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/supabase/server";
 import { Empty, Mountains, Sun } from "@/components/ui";
 import { ProfileLink, type HeaderProfile } from "@/components/profile-link";
 import { GoogleLogin } from "@/components/google-login";
@@ -39,7 +39,7 @@ export default function Home(props: PageProps<"/">) {
 /** Vises bare for innloggede. Egen Suspense, så toppen ikke venter på databasen. */
 async function HomeProfileLink() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
-  const { supabase, user } = await getUser();
+  const { supabase, user } = await getSessionUser();
   if (!user) return null;
   const { data: profile } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle<HeaderProfile>();
   return <ProfileLink profile={profile} />;
@@ -56,7 +56,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       </section>
     );
   }
-  const { supabase, user } = await getUser();
+  const { supabase, user } = await getSessionUser();
 
   if (!user) {
     return (

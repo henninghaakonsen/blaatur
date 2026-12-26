@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { Avatar } from "@/components/ui";
 import { CopyLink } from "@/components/copy-link";
 import { removeMember, rotateInvite, setMemberRole, updateTrip } from "../actions";
@@ -13,12 +13,14 @@ type Member = { user_id: string; role: "organizer" | "participant"; profiles: { 
 
 async function Crew({ params }: { params: PageProps<"/tur/[id]/gjengen">["params"] }) {
   const { id } = await params;
-  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
-  const { data: members } = await supabase.from("trip_members").select("user_id, role, profiles(display_name, avatar_url)")
-    .eq("trip_id", id).order("joined_at").returns<Member[]>();
-  const { data: participantInvite } = isOrganizer
-    ? await supabase.from("trip_invites").select("code").eq("trip_id", id).maybeSingle()
-    : { data: null };
+  const { supabase, user } = await requireUser();
+  // RLS gir bare arrangører invitasjonskoden.
+  const [{ trip, isOrganizer }, { data: members }, { data: participantInvite }] = await Promise.all([
+    getTripContext(id),
+    supabase.from("trip_members").select("user_id, role, profiles(display_name, avatar_url)")
+      .eq("trip_id", id).order("joined_at").returns<Member[]>(),
+    supabase.from("trip_invites").select("code").eq("trip_id", id).maybeSingle(),
+  ]);
   const organizerCount = (members ?? []).filter((m) => m.role === "organizer").length;
   const lastOrganizer = isOrganizer && organizerCount <= 1;
   const h = await headers();
