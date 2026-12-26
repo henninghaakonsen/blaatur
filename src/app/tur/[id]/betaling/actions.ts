@@ -4,6 +4,9 @@ import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError, type DbError } from "@/lib/db-errors";
 import { MAX_PARTS, parseKr, parseVippsNumber, parseVippsUrl } from "@/lib/payments";
 import type { FormState } from "@/components/action-form";
+import { createLogger } from "@/lib/log";
+
+const log = createLogger("payment");
 
 // RLS avgjør hvem som får gjøre hva: bare arrangører kan endre noe her.
 // Feil returneres som tekst, fordi Next.js skjuler meldingen i kastede feil i produksjon.
@@ -12,26 +15,30 @@ const BAD_AMOUNT = "Skriv beløpet i hele kroner, for eksempel 1500.";
 
 const text = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
 
-async function client() {
+type Ids = Record<string, string | number>;
+
+/** Klient for innlogget bruker, og «done» som logger utfallet av handlingen. Logg bare id-er, ikke beløp, navn eller Vipps-nummer. */
+async function client(action: string, ids: Ids) {
   const { supabase, user } = await getUser();
   if (!user) throw new Error("Ikke innlogget");
-  return { supabase, user };
-}
-
-function done(error: DbError | null): FormState {
-  if (error) {
-    console.error("Lagring av budsjett eller betaling feilet", error);
-    return { error: friendlyDbError(error) };
-  }
-  refresh();
-  return {};
+  const about = { action, userId: user.id, ...ids };
+  const done = (error: DbError | null): FormState => {
+    if (error) {
+      log.error({ ...about, err: error }, "Handlingen feilet");
+      return { error: friendlyDbError(error) };
+    }
+    log.info(about, "Handling utført");
+    refresh();
+    return {};
+  };
+  return { supabase, user, done };
 }
 
 // ---- Budsjett ----
 export async function saveBudget(tripId: string, f: FormData): Promise<FormState> {
   const amount = parseKr(text(f, "amount"));
   if (!amount) return { error: BAD_AMOUNT };
-  const { supabase } = await client();
+  const { supabase, done } = await client("saveBudget", { tripId });
   return done((await supabase.from("trip_budgets").upsert({ trip_id: tripId, per_person_kr: amount })).error);
 }
 
@@ -49,7 +56,7 @@ function readInstallment(f: FormData) {
 export async function addInstallment(tripId: string, f: FormData): Promise<FormState> {
   const { error, values } = readInstallment(f);
   if (error) return { error };
-  const { supabase } = await client();
+  const { supabase, done } = await client("addInstallment", { tripId });
   return done((await supabase.from("payment_installments").insert({ trip_id: tripId, ...values })).error);
 }
 
@@ -67,24 +74,24 @@ export async function addInstallments(tripId: string, f: FormData): Promise<Form
     if (error) return { error: `${title}: ${error}` };
     rows.push({ trip_id: tripId, ...values });
   }
-  const { supabase } = await client();
+  const { supabase, done } = await client("addInstallments", { tripId, count: rows.length });
   return done((await supabase.from("payment_installments").insert(rows)).error);
 }
 
 export async function updateInstallment(id: string, f: FormData): Promise<FormState> {
   const { error, values } = readInstallment(f);
   if (error) return { error };
-  const { supabase } = await client();
+  const { supabase, done } = await client("updateInstallment", { installmentId: id });
   return done((await supabase.from("payment_installments").update(values!).eq("id", id)).error);
 }
 
 export async function deleteInstallment(id: string): Promise<FormState> {
-  const { supabase } = await client();
+  const { supabase, done } = await client("deleteInstallment", { installmentId: id });
   return done((await supabase.from("payment_installments").delete().eq("id", id)).error);
 }
 
 export async function setPaid(installmentId: string, userId: string, paid: boolean): Promise<FormState> {
-  const { supabase, user } = await client();
+  const { supabase, user, done } = await client(paid ? "markPaid" : "unmarkPaid", { installmentId, memberId: userId });
   const table = supabase.from("installment_payments");
   // ignoreDuplicates: to arrangører kan krysse av samtidig uten at den siste får en feil.
   return done((paid
@@ -104,7 +111,7 @@ export async function savePaymentInfo(tripId: string, f: FormData): Promise<Form
   const recipient = text(f, "recipient") || null;
   if (recipient && !url && !number) return { error: "Legg inn en Vipps-lenke eller et nummer også. Vil du fjerne alt, tømmer du alle feltene." };
 
-  const { supabase } = await client();
+  const { supabase, done } = await client("savePaymentInfo", { tripId });
   if (!url && !number) return done((await supabase.from("payment_info").delete().eq("trip_id", tripId)).error);
   return done((await supabase.from("payment_info").upsert({
     trip_id: tripId, recipient, vipps_url: url, vipps_number: number,

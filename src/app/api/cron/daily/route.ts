@@ -5,23 +5,30 @@ import { cleanUpStaleAccounts } from "@/lib/strava";
 import { missingEnv, STRAVA_ENV } from "@/lib/env";
 import { km } from "@/lib/util";
 import { isActive, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
+import { createLogger } from "@/lib/log";
+
+const log = createLogger("cron");
 
 // Kjøres av Vercel Cron (se vercel.json). Vercel sender "Authorization: Bearer $CRON_SECRET".
 export async function GET(request: NextRequest) {
   // Uten CRON_SECRET ville «Bearer undefined» sluppet gjennom. Da stenger vi heller ruta.
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+    log.warn({ hasCronSecret: Boolean(secret) }, "Avviste et kall til den daglige jobben");
     return new NextResponse("Unauthorized", { status: 401 });
   }
+  const startedAt = Date.now();
+  log.info("Daglig jobb starter");
   const hints = await notifyDueHints();
   const isMonday = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Oslo", weekday: "short" }).format(new Date()) === "Mon";
   let summaries = 0;
   if (isMonday) summaries = await weeklySummaries();
   // Bare opprydding i døde koblinger. Aktiviteter kommer via webhook og hentes aldri herfra.
   const stravaRemoved = missingEnv(STRAVA_ENV).length ? 0 : await cleanUpStaleAccounts().catch((e) => {
-    console.error("Opprydding i Strava-koblinger feilet", e);
+    log.error({ err: e }, "Opprydding i Strava-koblinger feilet");
     return 0;
   });
+  log.info({ hints, summaries, stravaRemoved, durationMs: Date.now() - startedAt }, "Daglig jobb ferdig");
   return NextResponse.json({ hints, summaries, stravaRemoved });
 }
 
@@ -29,11 +36,12 @@ async function weeklySummaries() {
   const admin = createAdminClient();
   const today = new Date().toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const { data: sqs } = await admin.from("sidequests")
+  const { data: sqs, error } = await admin.from("sidequests")
     .select("id, title, starts_on, ends_on, published, trips(id, name, starts_on), sidequest_tasks(rule)")
     .eq("published", true).lte("starts_on", today)
     .returns<(Pick<Sidequest, "id" | "title" | "starts_on" | "ends_on" | "published">
       & { trips: { id: string; name: string; starts_on: string }; sidequest_tasks: { rule: Task["rule"] }[] })[]>();
+  if (error) log.error({ err: error }, "Kunne ikke lese sidequests til ukesoppsummeringen");
   // Ukesoppsummering for sidequests der treningsøkter teller (minst én oppgave løses av økter).
   const active = (sqs ?? []).filter((s) => usesWorkouts(s.sidequest_tasks) && isActive(s, s.trips.starts_on, today));
   for (const sq of active) {

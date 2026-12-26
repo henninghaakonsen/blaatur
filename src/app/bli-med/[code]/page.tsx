@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/db-errors";
+import { createLogger } from "@/lib/log";
+
+const log = createLogger("trip");
 
 export default function JoinPage(props: PageProps<"/bli-med/[code]">) {
   return (
@@ -19,9 +22,12 @@ async function Join({ params }: { params: PageProps<"/bli-med/[code]">["params"]
   const { supabase, user } = await getUser(); // melder på, så innloggingen bekreftes hos Supabase
   if (!user) redirect(`/?next=${encodeURIComponent(`/bli-med/${code}`)}`);
   const { data, error } = await supabase.rpc("join_trip", { p_code: decodeURIComponent(code) });
-  if (!error && data) redirect(`/tur/${data}`);
+  if (!error && data) {
+    log.info({ userId: user.id, tripId: data }, "Bruker ble med på turen");
+    redirect(`/tur/${data}`);
+  }
   if (error && !/ugyldig kode/.test(error.message)) {
-    console.error("join_trip feilet", error);
+    log.error({ err: error, userId: user.id }, "Kunne ikke bli med på tur");
     return (
       <div className="card">
         <h1 className="h2">Kunne ikke bli med</h1>
@@ -30,6 +36,7 @@ async function Join({ params }: { params: PageProps<"/bli-med/[code]">["params"]
       </div>
     );
   }
+  log.warn({ userId: user.id }, "Ugyldig eller utbyttet deltakerlenke");
   return (
     <div className="card">
       <h1 className="h2">Fant ikke turen</h1>

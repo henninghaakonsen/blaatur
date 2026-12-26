@@ -11,6 +11,9 @@ import { BACK_LINK, Chevron, PageTitle, TopBar } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
 import { fmtDate } from "@/lib/util";
+import { createLogger } from "@/lib/log";
+
+const log = createLogger("account");
 
 const MESSAGES: Record<string, string> = {
   koblet: "Strava er koblet til! Vi henter øktene dine nå, det kan ta et minutt.",
@@ -36,7 +39,9 @@ async function saveName(f: FormData) {
   "use server";
   const { supabase, user } = await getUser();
   if (!user) return;
-  await supabase.from("profiles").update({ display_name: String(f.get("display_name") ?? "").trim() }).eq("id", user.id);
+  const { error } = await supabase.from("profiles").update({ display_name: String(f.get("display_name") ?? "").trim() }).eq("id", user.id);
+  if (error) log.error({ err: error, userId: user.id }, "Navnet kunne ikke endres");
+  else log.info({ userId: user.id }, "Navnet er endret");
   refresh();
 }
 
@@ -44,7 +49,9 @@ async function setShareStrava(share: boolean) {
   "use server";
   const { supabase, user } = await getUser();
   if (!user) return;
-  await supabase.from("profiles").update({ share_strava: share, share_strava_at: share ? new Date().toISOString() : null }).eq("id", user.id);
+  const { error } = await supabase.from("profiles").update({ share_strava: share, share_strava_at: share ? new Date().toISOString() : null }).eq("id", user.id);
+  if (error) log.error({ err: error, userId: user.id, share }, "Deling av Strava-økter kunne ikke endres");
+  else log.info({ userId: user.id, share }, "Deling av Strava-økter er endret");
   refresh();
 }
 

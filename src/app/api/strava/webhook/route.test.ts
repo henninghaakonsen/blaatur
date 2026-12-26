@@ -24,7 +24,12 @@ async function send(body: unknown) {
   return res.status;
 }
 
-beforeEach(() => vi.stubEnv("STRAVA_SUBSCRIPTION_ID", "9"));
+const messages = (method: "log" | "warn" | "error") => vi.mocked(console[method]).mock.calls.map(([line]) => JSON.parse(line as string).msg);
+
+beforeEach(() => {
+  vi.stubEnv("STRAVA_SUBSCRIPTION_ID", "9");
+  for (const m of ["log", "warn", "error"] as const) vi.spyOn(console, m).mockImplementation(() => {});
+});
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 describe("Strava-webhooken", () => {
@@ -54,6 +59,19 @@ describe("Strava-webhooken", () => {
     expect(await send({ ...base, subscription_id: 1 })).toBe(200);
     expect(await send({ ...base, owner_id: 1 })).toBe(200);
     expect(mocks.syncActivity).not.toHaveBeenCalled();
+  });
+
+  it("logger at en hendelse er mottatt og behandlet", async () => {
+    await send({ ...base, aspect_type: "update" });
+    expect(messages("log")).toEqual(["Hendelse mottatt", "Hendelse behandlet"]);
+  });
+
+  it("logger hvorfor en hendelse ikke ble behandlet", async () => {
+    await send({ ...base, subscription_id: 1 });
+    expect(messages("warn")).toEqual([expect.stringContaining("STRAVA_SUBSCRIPTION_ID")]);
+    mocks.syncActivity.mockRejectedValueOnce(new Error("Strava er nede"));
+    await send(base);
+    expect(messages("error")).toEqual(["Behandling av hendelse feilet"]);
   });
 
   it("avviser ugyldig innhold", async () => expect(await send("ikke json")).toBe(400));

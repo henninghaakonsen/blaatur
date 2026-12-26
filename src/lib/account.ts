@@ -1,7 +1,10 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { deauthorize } from "@/lib/strava";
+import { createLogger } from "@/lib/log";
 import { deletionBlockers, soloTrips, type Membership } from "@/lib/account-rules";
+
+const log = createLogger("account");
 
 /** Brukerens turer med antall arrangører og medlemmer. Leses med service role fordi tellingen gjelder hele turen. */
 export async function memberships(userId: string): Promise<Membership[]> {
@@ -26,7 +29,10 @@ export async function memberships(userId: string): Promise<Membership[]> {
 export async function deleteAccount(userId: string) {
   const ms = await memberships(userId);
   const blockers = deletionBlockers(ms);
-  if (blockers.length) return { deleted: false as const, blockers };
+  if (blockers.length) {
+    log.info({ userId, blockingTrips: blockers.length }, "Kontoen ble ikke slettet: brukeren er eneste arrangør");
+    return { deleted: false as const, blockers };
+  }
 
   const admin = createAdminClient();
   await deauthorize(userId);
@@ -38,5 +44,6 @@ export async function deleteAccount(userId: string) {
   // Profilen og alt som peker på den slettes via «on delete cascade» fra auth.users.
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) throw new Error(`Kunne ikke slette brukeren: ${error.message}`);
+  log.info({ userId, deletedTrips: solo.length }, "Kontoen er slettet");
   return { deleted: true as const, blockers: [] };
 }

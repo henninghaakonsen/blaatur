@@ -2,6 +2,9 @@
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/db-errors";
+import { createLogger } from "@/lib/log";
+
+const log = createLogger("trip");
 
 export type CreateTripState = { error?: string };
 
@@ -18,9 +21,10 @@ export async function createTrip(_prev: CreateTripState, formData: FormData): Pr
   });
   if (error) {
     // Hele feilen havner i Vercel-loggen, brukeren får en forståelig melding.
-    console.error("create_trip feilet", error);
+    log.error({ err: error, userId: user.id }, "Kunne ikke opprette tur");
     return { error: friendlyDbError(error) };
   }
+  log.info({ userId: user.id, tripId: data }, "Tur opprettet");
   redirect(`/tur/${data}`);
 }
 

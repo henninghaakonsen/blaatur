@@ -1,7 +1,10 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { missingEnv, STRAVA_ENV } from "@/lib/env";
+import { createLogger } from "@/lib/log";
 import { hasSaneValues, isRevokedRefreshToken, pausedUntil, rateLimitUsage, StravaRevokedError, StravaTemporaryError } from "@/lib/strava-rules";
+
+const log = createLogger("strava");
 
 const API = "https://www.strava.com/api/v3";
 // activity:read gir aktiviteter synlige for "Alle" og "Følgere". Private ("Bare meg") hentes aldri.
@@ -42,16 +45,28 @@ const clientSecret = () => (process.env.STRAVA_CLIENT_SECRET ?? "").trim();
 // Når kvoten er brukt opp, venter vi til neste vindu i stedet for å prøve igjen. Gjelder per serverinstans.
 let pauseUntil = 0;
 
+/** Adressen uten id-er og parametere, så loggen ikke får Strava-id-er eller koder. */
+const pathOf = (url: string) => new URL(url).pathname.replace(/\d{2,}/g, ":id");
+
 /** Alle kall til Strava går hit. Kaster StravaTemporaryError ved nettverksfeil, 5xx og brukt kvote. */
 async function stravaFetch(url: string, init: RequestInit, { ignorePause = false } = {}): Promise<Response> {
   if (!ignorePause && Date.now() < pauseUntil) throw new StravaTemporaryError("Strava-kvoten er brukt opp, venter til neste vindu");
+  const call = { method: init.method ?? "GET", path: pathOf(url) };
+  const startedAt = Date.now();
   let res: Response;
   try {
     res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (e) {
+    log.warn({ ...call, durationMs: Date.now() - startedAt, err: e }, "Fikk ikke kontakt med Strava");
     throw new StravaTemporaryError("Fikk ikke kontakt med Strava", { cause: e });
   }
-  pauseUntil = pausedUntil(res.status, res.headers, Date.now()) ?? pauseUntil;
+  const { quarter, day } = rateLimitUsage(res.headers);
+  log[res.ok ? "info" : "warn"]({ ...call, status: res.status, durationMs: Date.now() - startedAt, quotaQuarter: quarter, quotaDay: day }, "Strava svarte");
+  const pause = pausedUntil(res.status, res.headers, Date.now());
+  if (pause) {
+    pauseUntil = pause;
+    log.warn({ pausedUntil: new Date(pause).toISOString() }, "Strava-kvoten er brukt opp, kallene stopper til neste vindu");
+  }
   if (res.status === 429 || res.status >= 500) throw new StravaTemporaryError(`Strava svarte ${res.status}`);
   return res;
 }
@@ -95,6 +110,7 @@ export async function getAccessToken(userId: string, { forceRefresh = false } = 
     access_token: t.access_token, refresh_token: t.refresh_token, expires_at: new Date(t.expires_at * 1000).toISOString(),
   }).eq("user_id", userId).eq("refresh_token", acc.refresh_token);
   if (error) throw new Error(`Kunne ikke lagre fornyet Strava-token: ${error.message}`);
+  log.info({ userId }, "Strava-token fornyet");
   return t.access_token;
 }
 
@@ -106,9 +122,12 @@ async function handleRevoked(acc: Account): Promise<string | null> {
   await new Promise((resolve) => setTimeout(resolve, CONCURRENT_REFRESH_GRACE_MS));
   const current = await readAccount(acc.user_id);
   if (!current) return null;
-  if (current.refresh_token !== acc.refresh_token) return current.access_token;
+  if (current.refresh_token !== acc.refresh_token) {
+    log.info({ userId: acc.user_id }, "Et samtidig kall hadde alt fornyet Strava-tokenet");
+    return current.access_token;
+  }
   await forgetStrava(acc.user_id);
-  console.info("Strava-tilgangen er trukket tilbake. Koblingen og Strava-øktene er slettet.");
+  log.info({ userId: acc.user_id }, "Strava-tilgangen er trukket tilbake. Koblingen og Strava-øktene er slettet");
   return null;
 }
 
@@ -140,17 +159,21 @@ async function deleteActivity(userId: string, activityId: number) {
   if (error) throw new Error(`Kunne ikke slette Strava-økt: ${error.message}`);
 }
 
-/** Lagrer økter. Gir false når koblingen er borte: da er ingenting blitt stående. */
-async function saveActivities(userId: string, activities: StravaActivity[]): Promise<boolean> {
-  const rows = activities.filter((a) => !isPrivate(a) && hasSaneValues(a)).map((a) => toRow(userId, a));
+type SaveResult = { connected: boolean; saved: number; skippedPrivate: number; skippedInvalid: number };
+
+/** Lagrer økter. «connected» er false når koblingen er borte: da er ingenting blitt stående. */
+async function saveActivities(userId: string, activities: StravaActivity[]): Promise<SaveResult> {
+  const visible = activities.filter((a) => !isPrivate(a));
+  const rows = visible.filter(hasSaneValues).map((a) => toRow(userId, a));
+  const skipped = { skippedPrivate: activities.length - visible.length, skippedInvalid: visible.length - rows.length };
   if (rows.length) {
     const { error } = await createAdminClient().from("workouts").upsert(rows, { onConflict: "strava_id" });
     if (error) throw new Error(`Kunne ikke lagre Strava-økter: ${error.message}`);
   }
   // Koblet brukeren fra mens vi hentet, ville øktene ellers blitt liggende uten at noe rydder dem.
-  if (await readAccount(userId)) return true;
+  if (await readAccount(userId)) return { connected: true, saved: rows.length, ...skipped };
   await forgetStrava(userId);
-  return false;
+  return { connected: false, saved: 0, ...skipped };
 }
 
 /**
@@ -159,23 +182,38 @@ async function saveActivities(userId: string, activities: StravaActivity[]): Pro
  */
 export async function syncActivity(userId: string, athleteId: number, activityId: number) {
   const res = await stravaGet(userId, `/activities/${activityId}`);
-  if (!res) return null;
+  if (!res) {
+    log.warn({ userId }, "Økta ble ikke hentet: brukeren er ikke lenger koblet til Strava");
+    return null;
+  }
   if (res.status === 404) {
     await deleteActivity(userId, activityId);
+    log.info({ userId }, "Økta finnes ikke på Strava og er fjernet her");
     return null;
   }
   if (!res.ok) throw new Error(`Strava svarte ${res.status} for en aktivitet: ${await res.text()}`);
   const activity = (await res.json()) as StravaActivity;
-  if (activity.athlete?.id !== athleteId) return null;
+  if (activity.athlete?.id !== athleteId) {
+    log.warn({ userId }, "Økta tilhører en annen utøver og er ignorert");
+    return null;
+  }
   if (isPrivate(activity)) {
     await deleteActivity(userId, activityId);
+    log.info({ userId }, "Økta er privat på Strava og lagres ikke");
     return null;
   }
   if (!hasSaneValues(activity)) {
     await deleteActivity(userId, activityId);
+    log.warn({ userId }, "Økta har urimelige verdier og lagres ikke");
     return null;
   }
-  return (await saveActivities(userId, [activity])) ? activity : null;
+  const { connected } = await saveActivities(userId, [activity]);
+  if (!connected) {
+    log.warn({ userId }, "Økta ble ikke lagret: brukeren koblet fra Strava underveis");
+    return null;
+  }
+  log.info({ userId }, "Økt fra Strava lagret");
+  return activity;
 }
 
 /**
@@ -186,12 +224,16 @@ export async function syncActivity(userId: string, athleteId: number, activityId
 export async function removeActivity(userId: string, athleteId: number, activityId: number, trustedSender: boolean) {
   const { data, error } = await createAdminClient().from("workouts").select("id").eq("strava_id", activityId).eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`Kunne ikke lese økt: ${error.message}`);
-  if (!data) return;
+  if (!data) {
+    log.info({ userId }, "Slettet på Strava, men vi hadde ikke økta");
+    return;
+  }
   try {
     await syncActivity(userId, athleteId, activityId);
   } catch (e) {
     if (!trustedSender || !(e instanceof StravaTemporaryError)) throw e;
     await deleteActivity(userId, activityId);
+    log.info({ userId }, "Økta er fjernet uten bekreftelse, fordi Strava ikke svarte");
   }
 }
 
@@ -203,8 +245,9 @@ export async function removeActivity(userId: string, athleteId: number, activity
 export async function confirmDeauthorization(userId: string) {
   try {
     if (!(await getAccessToken(userId, { forceRefresh: true }))) return;
+    log.warn({ userId }, "Fikk beskjed om frakobling, men Strava-tilgangen virker fortsatt. Beholder koblingen");
   } catch (e) {
-    console.error("Kunne ikke bekrefte Strava-frakobling, prøver igjen i neste daglige kontroll", e);
+    log.error({ err: e, userId }, "Kunne ikke bekrefte Strava-frakobling, prøver igjen i neste daglige kontroll");
   }
   const { error } = await createAdminClient().from("strava_accounts").update({ expires_at: new Date(0).toISOString() }).eq("user_id", userId);
   if (error) throw new Error(`Kunne ikke merke Strava-koblingen for ny kontroll: ${error.message}`);
@@ -220,35 +263,58 @@ export async function cleanUpStaleAccounts() {
     .order("expires_at").limit(STALE_BATCH).returns<{ user_id: string }[]>();
   if (error) throw new Error(`Kunne ikke lese gamle Strava-koblinger: ${error.message}`);
   let removed = 0;
+  let failed = 0;
   for (const { user_id } of data ?? []) {
     try {
       if (!(await getAccessToken(user_id, { forceRefresh: true }))) removed++;
     } catch (e) {
-      console.error("Kontroll av gammel Strava-kobling feilet", e);
+      failed++;
+      log.error({ err: e, userId: user_id }, "Kontroll av gammel Strava-kobling feilet");
       if (e instanceof StravaTemporaryError) break; // Strava er nede eller kvoten er brukt opp. Resten tas i morgen.
     }
   }
+  log.info({ found: data?.length ?? 0, removed, failed }, "Kontroll av gamle Strava-koblinger ferdig");
   return removed;
 }
 
 /** Henter historikk etter en dato. Kjøres bare rett etter tilkobling, resten kommer via webhook. */
 export async function backfill(userId: string, after: Date) {
-  let count = 0;
+  const startedAt = Date.now();
+  const total = { pages: 0, fetched: 0, saved: 0, skippedPrivate: 0, skippedInvalid: 0 };
+  let stoppedBy = "sidegrense";
+  log.info({ userId, from: after.toISOString() }, "Henter Strava-historikk");
   for (let page = 1; page <= BACKFILL_MAX_PAGES; page++) {
     const res = await stravaGet(userId, `/athlete/activities?after=${Math.floor(after.getTime() / 1000)}&per_page=${BACKFILL_PAGE_SIZE}&page=${page}`);
-    if (!res) break;
+    if (!res) {
+      total.saved = 0; // koblingen er borte, og da er øktene fra Strava slettet
+      stoppedBy = "frakoblet";
+      break;
+    }
     if (!res.ok) throw new Error(`Strava svarte ${res.status} for historikk: ${await res.text()}`);
     const activities = (await res.json()) as StravaActivity[];
-    if (!activities.length) break; // en side kan være kortere enn per_page uten å være den siste
-    if (!(await saveActivities(userId, activities))) break;
-    count += activities.length;
+    if (!activities.length) { // en side kan være kortere enn per_page uten å være den siste
+      stoppedBy = "ingen flere";
+      break;
+    }
+    const result = await saveActivities(userId, activities);
+    if (!result.connected) {
+      total.saved = 0;
+      stoppedBy = "frakoblet";
+      break;
+    }
+    total.pages++;
+    total.fetched += activities.length;
+    total.saved += result.saved;
+    total.skippedPrivate += result.skippedPrivate;
+    total.skippedInvalid += result.skippedInvalid;
     const { quarter, day } = rateLimitUsage(res.headers);
     if (Math.max(quarter, day) >= BACKFILL_MAX_USAGE) {
-      console.warn("Stopper henting av Strava-historikk for å spare kvote til webhooks");
+      stoppedBy = "sparer kvote til webhooks";
       break;
     }
   }
-  return count;
+  log.info({ userId, ...total, stoppedBy, durationMs: Date.now() - startedAt }, "Strava-historikk ferdig");
+  return total.fetched;
 }
 
 /** Trekker tilbake appens tilgang hos Strava, så utøveren ikke lenger teller som tilkoblet. */
@@ -271,8 +337,9 @@ export async function revokeToken(token: string) {
 /** Brukeren kobler fra i appen. Dataene våre slettes selv om Strava ikke svarer. */
 export async function deauthorize(userId: string) {
   const acc = await readAccount(userId);
-  if (acc) await revokeToken(acc.refresh_token).catch((e) => console.error("Kunne ikke trekke tilbake Strava-tilgangen", e));
+  if (acc) await revokeToken(acc.refresh_token).catch((e) => log.error({ err: e, userId }, "Kunne ikke trekke tilbake Strava-tilgangen"));
   await forgetStrava(userId);
+  log.info({ userId, wasConnected: acc !== null }, "Strava er koblet fra, og øktene derfra er slettet");
 }
 
 /** Sletter Strava-koblingen og alle økter hentet fra Strava. Manuelle økter blir stående. */
@@ -289,7 +356,9 @@ export async function forgetStrava(userId: string) {
 async function forgetAthlete(athleteId: number, exceptUserId?: string) {
   const { data, error } = await createAdminClient().from("strava_accounts").select("user_id").eq("athlete_id", athleteId).maybeSingle<{ user_id: string }>();
   if (error) throw new Error(`Kunne ikke lese Strava-koblingen: ${error.message}`);
-  if (data && data.user_id !== exceptUserId) await forgetStrava(data.user_id);
+  if (!data || data.user_id === exceptUserId) return;
+  await forgetStrava(data.user_id);
+  log.info({ userId: data.user_id }, "Strava-kontoen er koblet fra denne brukeren, fordi den ble koblet til på nytt et annet sted");
 }
 
 /** Lagrer en ny kobling. Én Strava-konto hører til én bruker, og en bruker har høyst én Strava-konto. */
@@ -302,6 +371,7 @@ export async function connectAccount(userId: string, t: TokenResponse & { athlet
     expires_at: new Date(t.expires_at * 1000).toISOString(),
   });
   if (error) throw new Error(`Kunne ikke lagre Strava-koblingen: ${error.message}`);
+  log.info({ userId, reconnected: previous !== null }, "Strava er koblet til");
 }
 
 /**
