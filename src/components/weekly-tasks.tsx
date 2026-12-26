@@ -1,16 +1,16 @@
 import { Avatar, SectionTitle } from "@/components/ui";
-import type { Task } from "@/lib/sidequests";
 import { describeCriteria, type SimpleWorkout } from "@/lib/task-rules";
+import type { TaskItem } from "@/lib/trip-tasks";
 import { fmtDate } from "@/lib/util";
 import { weeklyProgress, weeksLabel, type WeekGoal, type WeeklyProgress } from "@/lib/weekly-progress";
 
 type Completion = { task_id: string; user_id: string; periods: number; profiles: { display_name: string; avatar_url: string | null } };
 type Props = {
-  tasks: Task[]; completions: Completion[]; workouts: SimpleWorkout[];
-  userId: string; from: string; to: string; today: string;
-  action?: (task: Task) => React.ReactNode;
+  tasks: TaskItem[]; completions: Completion[]; workouts: SimpleWorkout[];
+  userId: string; today: string;
+  action?: (task: TaskItem) => React.ReactNode;
   /** Vises nederst på hver oppgave, f.eks. bilder. */
-  extra?: (task: Task) => React.ReactNode;
+  extra?: (task: TaskItem) => React.ReactNode;
 };
 
 const goalText = (g: WeekGoal) => {
@@ -22,13 +22,15 @@ const goalText = (g: WeekGoal) => {
 const daysLeftText = (days: number) => (days === 0 ? "Siste dag" : `${days} ${days === 1 ? "dag" : "dager"} igjen`);
 
 /** Oppgaver som gir poeng for hver uke de klares. De blir aldri ferdige, så de har ingen vanlig hake. */
-export function WeeklyTasks({ tasks, completions, workouts, userId, from, to, today, action, extra }: Props) {
-  const items = tasks.map((task) => ({ task, progress: weeklyProgress(task.criteria, workouts, from, to, today) }));
-  const current = items.find((i) => i.progress.current)?.progress.current;
+export function WeeklyTasks({ tasks, completions, workouts, userId, today, action, extra }: Props) {
+  const items = tasks.map((task) => ({ task, progress: weeklyProgress(task.criteria, workouts, task.window.from, task.window.to, today) }));
+  // Oppgavene kan ha hver sin sluttdato. Da ville én felles nedtelling vært feil.
+  const daysLeft = new Set(items.flatMap((i) => i.progress.current?.daysLeft ?? []));
+  const [sharedDaysLeft] = daysLeft.size === 1 ? daysLeft : [];
   return (
     <section className="card">
       <SectionTitle title="Hver uke" sub="Teller på nytt hver mandag, og gir poeng for hver uke du klarer"
-        action={current && <span className="muted shrink-0 pt-0.5">{daysLeftText(current.daysLeft)}</span>} />
+        action={sharedDaysLeft !== undefined && <span className="muted shrink-0 pt-0.5">{daysLeftText(sharedDaysLeft)}</span>} />
       <ul className="flex flex-col gap-3">
         {items.map(({ task, progress }) => {
           const mine = completions.find((c) => c.task_id === task.id && c.user_id === userId);
@@ -45,7 +47,7 @@ export function WeeklyTasks({ tasks, completions, workouts, userId, from, to, to
                 <span className="shrink-0 pt-0.5 text-sm font-semibold text-slate-600">{task.points} p/uke</span>
                 {action?.(task)}
               </div>
-              <ThisWeek current={progress.current} notStarted={today < from} from={from} />
+              <ThisWeek current={progress.current} notStarted={today < task.window.from} from={task.window.from} />
               {progress.weeks.length > 0 && <WeekStrip progress={progress} />}
               <p className="mt-3 text-sm text-slate-600">{weeksLabel(weeks)} klart · {weeks * task.points} poeng så langt</p>
               {others.length > 0 && <Others completions={others} />}
@@ -55,6 +57,22 @@ export function WeeklyTasks({ tasks, completions, workouts, userId, from, to, to
         })}
       </ul>
     </section>
+  );
+}
+
+/** Kort versjon til oversikten over en gruppe: bare uka som pågår, og hvor mange uker som er klart. */
+export function WeeklyRow({ task, weeks, workouts, today, action }: { task: TaskItem; weeks: number; workouts: SimpleWorkout[]; today: string; action?: React.ReactNode }) {
+  const { from, to } = task.window;
+  return (
+    <li className="py-3.5">
+      <div className="flex items-start gap-3">
+        <p className="min-w-0 flex-1 font-semibold">{task.title}</p>
+        <span className="shrink-0 pt-0.5 text-sm font-semibold text-slate-600">{task.points} p/uke</span>
+        {action}
+      </div>
+      <ThisWeek current={weeklyProgress(task.criteria, workouts, from, to, today).current} notStarted={today < from} from={from} />
+      <p className="mt-2 text-xs text-slate-600">{weeksLabel(weeks)} klart · {weeks * task.points} poeng så langt</p>
+    </li>
   );
 }
 

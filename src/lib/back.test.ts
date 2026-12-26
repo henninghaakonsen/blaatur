@@ -15,18 +15,26 @@ describe("backTarget", () => {
     expect(back("/", T, `${T}/betaling`, T)).toEqual({ href: "/", label: "Alle turer" });
   });
 
-  it("en sidequest går dit den ble åpnet fra", () => {
+  it("en gruppe går dit den ble åpnet fra", () => {
     expect(back(T, `${T}/sidequests/a`)).toEqual({ href: T, label: "Reisen" });
-    expect(back(T, `${T}/sidequests`, `${T}/sidequests/a`)).toEqual({ href: `${T}/sidequests`, label: "Sidequests" });
-    expect(back(`${T}/sidequests/a`)).toEqual({ href: `${T}/sidequests`, label: "Sidequests" });
+    expect(back(T, `${T}/sidequests`, `${T}/sidequests/a`)).toEqual({ href: `${T}/sidequests`, label: "Oppgaver" });
+    expect(back(`${T}/sidequests/a`)).toEqual({ href: `${T}/sidequests`, label: "Oppgaver" });
     expect(back("/tur/2", `${T}/sidequests/a`).href).toBe(`${T}/sidequests`);
+  });
+
+  it("skjemaene for oppgaver og grupper går til gruppen de ble åpnet fra, ellers til lista", () => {
+    const list = { href: `${T}/sidequests`, label: "Oppgaver" };
+    expect(back(`${T}/sidequests`, `${T}/sidequests/oppgave/ny`)).toEqual(list);
+    expect(back(`${T}/sidequests/a`, `${T}/sidequests/oppgave/b`)).toEqual({ href: `${T}/sidequests/a`, label: "Gruppen" });
+    expect(back(`${T}/sidequests/oppgave/b`, `${T}/sidequests/gruppe/a`)).toEqual(list);
+    expect(back("/tur/2/sidequests/a", `${T}/sidequests/oppgave/b`)).toEqual(list);
   });
 
   it("profilen går dit den ble åpnet fra", () => {
     expect(back("/", "/profil")).toEqual({ href: "/", label: "Alle turer" });
     expect(back("/", T, "/profil")).toEqual({ href: T, label: "Reisen" });
     expect(back(T, `${T}/pakkeliste`, "/profil")).toEqual({ href: `${T}/pakkeliste`, label: "Pakking" });
-    expect(back(`${T}/sidequests/a`, "/profil")).toEqual({ href: `${T}/sidequests/a`, label: "Sidequest" });
+    expect(back(`${T}/sidequests/a`, "/profil")).toEqual({ href: `${T}/sidequests/a`, label: "Gruppen" });
   });
 
   it("profilen og installeringen peker aldri på hverandre", () => {

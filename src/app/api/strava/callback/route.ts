@@ -54,12 +54,15 @@ export async function GET(request: NextRequest) {
   after(async () => {
     const admin = createAdminClient();
     const { data: m, error: tripsError } = await admin.from("trip_members").select("trip_id").eq("user_id", userId);
-    // Alle sidequests på turene, ikke bare de med treningsoppgaver: oppgaver kan legges til senere.
-    const { data: sqs, error: sidequestsError } = await admin.from("sidequests").select("starts_on")
-      .in("trip_id", (m ?? []).map((r) => r.trip_id));
-    const err = tripsError ?? sidequestsError;
-    if (err) log.error({ err, userId }, "Fant ikke startdatoene til sidequestene, henter bare de siste 30 dagene");
-    const from = historyStart((sqs ?? []).map((r) => r.starts_on as string), Date.now());
+    // Alle grupper og enkeltoppgaver på turene, ikke bare de med trening: treningsoppgaver kan legges til senere.
+    const tripIds = (m ?? []).map((r) => r.trip_id);
+    const [groups, single] = await Promise.all([
+      admin.from("sidequests").select("starts_on").in("trip_id", tripIds),
+      admin.from("sidequest_tasks").select("starts_on").in("trip_id", tripIds).is("sidequest_id", null),
+    ]);
+    const err = tripsError ?? groups.error ?? single.error;
+    if (err) log.error({ err, userId }, "Fant ikke startdatoene til oppgavene, henter bare de siste 30 dagene");
+    const from = historyStart([...(groups.data ?? []), ...(single.data ?? [])].map((r) => r.starts_on as string), Date.now());
     await backfill(userId, from).catch((e) => log.error({ err: e, userId }, "Henting av Strava-historikk feilet"));
   });
   const res = back("koblet");

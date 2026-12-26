@@ -123,9 +123,9 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
           </>
         ) : (
           <>
-            <p>Koble til Strava, så løser øktene dine treningsoppgavene i sidequestene automatisk.</p>
+            <p>Koble til Strava, så løser øktene dine treningsoppgavene automatisk.</p>
             <StravaConnect />
-            <p className="muted">Du kan også registrere økter manuelt i en sidequest med treningsoppgaver.</p>
+            <p className="muted">Du kan også registrere økter manuelt under Oppgaver → Poeng.</p>
           </>
         )}
       </section>

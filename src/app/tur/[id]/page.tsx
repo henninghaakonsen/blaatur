@@ -24,11 +24,12 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
   const { supabase, user } = await requireUser();
   // Alt hentes samtidig. RLS gir deltakere bare publiserte hint og avslørte ting på pakkelisten.
   // Betaling nås fra tidslinjen og ikke fra bunnmenyen, som er full på smale skjermer.
-  const [{ trip, isOrganizer }, { data: hints }, { data: sqs }, { count: packCount }, { data: installments }, { data: myPayments, error: paymentsError }, { data: mine }] = await Promise.all([
+  const [{ trip, isOrganizer }, { data: hints }, { data: groups }, { data: single }, { count: packCount }, { data: installments }, { data: myPayments, error: paymentsError }, { data: mine }] = await Promise.all([
     getTripContext(id),
     supabase.from("hints").select("id, body, publish_at").eq("trip_id", id),
     supabase.from("sidequests").select("id, title, emoji, published, sidequest_tasks(id, points, criteria)").eq("trip_id", id).order("sort").order("created_at")
-      .returns<SidequestSummary[]>(),
+      .returns<TaskGroup[]>(),
+    supabase.from("sidequest_tasks").select("id, points, criteria").eq("trip_id", id).is("sidequest_id", null).eq("published", true).returns<TaskSummary[]>(),
     supabase.from("packing_items").select("id", { count: "exact", head: true }).eq("trip_id", id),
     supabase.from("payment_installments").select("id, title, amount_kr, due_on").eq("trip_id", id).order("due_on").order("created_at").returns<Installment[]>(),
     supabase.from("installment_payments").select("installment_id").eq("user_id", user.id),
@@ -60,7 +61,8 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
             {!journey.past.some((s) => s.kind === "hint") && phase === "before" && (
               <p className="text-[15px]">Ingen hint ennå. <Link href="/profil" className="font-semibold text-fjord-600 underline">Slå på varsler</Link>, så får du beskjed når det kommer.</p>
             )}
-            {(sqs ?? []).map((sq) => <SidequestRow key={sq.id} sq={sq} tripId={id} completions={mine ?? []} />)}
+            {!!single?.length && <TasksRow href={`/tur/${id}/sidequests`} emoji="🚩" title={groups?.length ? "Enkeltoppgaver" : "Oppgaver"} tasks={single} completions={mine ?? []} />}
+            {(groups ?? []).map((g) => <TasksRow key={g.id} href={`/tur/${id}/sidequests/${g.id}`} emoji={g.emoji} title={g.title} hidden={!g.published} tasks={g.sidequest_tasks} completions={mine ?? []} />)}
             {isOrganizer && !paymentsError && (
               <Link href={`/tur/${id}/betaling`} className="panel card-link flex min-h-14 items-center gap-3 px-4 font-semibold">
                 <span className="flex-1">Budsjett og betaling</span><Chevron className="text-slate-600" />
@@ -73,15 +75,18 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
   );
 }
 
-type SidequestSummary = { id: string; title: string; emoji: string; published: boolean; sidequest_tasks: Pick<Task, "id" | "points" | "criteria">[] };
+type TaskSummary = Pick<Task, "id" | "points" | "criteria">;
+type TaskGroup = { id: string; title: string; emoji: string; published: boolean; sidequest_tasks: TaskSummary[] };
 
-function SidequestRow({ sq, tripId, completions }: { sq: SidequestSummary; tripId: string; completions: Pick<Completion, "task_id" | "periods">[] }) {
-  const summary = summarizeTasks(sq.sidequest_tasks, completions);
+function TasksRow({ href, emoji, title, hidden = false, tasks, completions }: {
+  href: string; emoji: string; title: string; hidden?: boolean; tasks: TaskSummary[]; completions: Pick<Completion, "task_id" | "periods">[];
+}) {
+  const summary = summarizeTasks(tasks, completions);
   return (
-    <Link href={`/tur/${tripId}/sidequests/${sq.id}`} className="panel card-link flex items-center gap-3 px-4 py-3">
-      <ProgressRing value={summary.done} max={summary.total}>{sq.emoji}</ProgressRing>
+    <Link href={href} className="panel card-link flex items-center gap-3 px-4 py-3">
+      <ProgressRing value={summary.done} max={summary.total}>{emoji}</ProgressRing>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</span>
+        <span className="block font-semibold">{title}{hidden && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</span>
         <span className="muted block">{summary.text}</span>
       </span>
       <Chevron className="text-slate-600" />
