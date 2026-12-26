@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
+import { Suspense } from "react";
+import { BackTracker } from "@/components/back-link";
 import { RegisterServiceWorker } from "@/components/register-sw";
 import "./globals.css";
 
@@ -20,6 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="nb" className={`${inter.variable} ${bricolage.variable} h-full antialiased`}>
       <body className="min-h-full">
         <RegisterServiceWorker />
+        <Suspense fallback={null}><BackTracker /></Suspense>
         {children}
       </body>
     </html>

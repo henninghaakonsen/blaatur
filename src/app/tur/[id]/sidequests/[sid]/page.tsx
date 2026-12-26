@@ -14,7 +14,7 @@ import { TaskPhotoSection } from "@/components/task-photo-section";
 import { WeeklyTasks } from "@/components/weekly-tasks";
 import { ActionForm } from "@/components/action-form";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
-import { Avatar, Chevron, Empty, ProgressRing, SectionTitle, SPORT_EMOJI } from "@/components/ui";
+import { Avatar, Empty, ProgressRing, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask, updateSidequestDates } from "../../actions";
 
 type P = PageProps<"/tur/[id]/sidequests/[sid]">;
@@ -67,7 +67,6 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
 
   return (
     <>
-      <Link href={`/tur/${id}/sidequests`} className="-mb-4 -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-fjord-700"><Chevron direction="left" /> Alle sidequests</Link>
       <section className="card">
         <div className="flex items-center gap-4">
           <ProgressRing value={summary.done} max={summary.total}>{sq.emoji}</ProgressRing>
@@ -237,12 +236,12 @@ async function Distance({ sq, memberIds, period, metric, until }: { sq: Sideques
           </div>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
             <div className="flex rounded-full bg-fjord-50 p-1">
-              <Link href={href(period, "km")} className={seg(metric === "km")}><LinkContent>Km</LinkContent></Link>
-              <Link href={href(period, "minutter")} className={seg(metric === "minutter")}><LinkContent>Minutter</LinkContent></Link>
+              <Link replace href={href(period, "km")} className={seg(metric === "km")}><LinkContent>Km</LinkContent></Link>
+              <Link replace href={href(period, "minutter")} className={seg(metric === "minutter")}><LinkContent>Minutter</LinkContent></Link>
             </div>
             <div className="flex rounded-full bg-fjord-50 p-1">
-              <Link href={href("totalt", metric)} className={seg(period === "totalt")}><LinkContent>Totalt</LinkContent></Link>
-              <Link href={href("uke", metric)} className={seg(period === "uke")}><LinkContent>Uka</LinkContent></Link>
+              <Link replace href={href("totalt", metric)} className={seg(period === "totalt")}><LinkContent>Totalt</LinkContent></Link>
+              <Link replace href={href("uke", metric)} className={seg(period === "uke")}><LinkContent>Uka</LinkContent></Link>
             </div>
           </div>
         </div>
