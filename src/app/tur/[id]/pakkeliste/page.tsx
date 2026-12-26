@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
+import { SubmitButton } from "@/components/pending";
 import { Empty, PageTitle } from "@/components/ui";
 import { addPackingItem, deletePackingItem, togglePackingReveal } from "../actions";
 
@@ -36,11 +37,11 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
                 {isOrganizer && (
                   <>
                     <form action={togglePackingReveal.bind(null, it.id, !it.revealed)}>
-                      <button className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                      <SubmitButton className={`chip ${it.revealed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                         {it.revealed ? "👁️ Synlig" : "🔒 Skjult"}
-                      </button>
+                      </SubmitButton>
                     </form>
-                    <form action={deletePackingItem.bind(null, it.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
+                    <form action={deletePackingItem.bind(null, it.id)}><SubmitButton icon className="btn-icon" aria-label="Slett" pendingLabel="Sletter …">✕</SubmitButton></form>
                   </>
                 )}
               </li>
@@ -57,7 +58,7 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
               <input name="category" placeholder="Kategori (Klær, Utstyr …)" className="input" />
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="revealed" /> Synlig for deltakerne med en gang</label>
-            <button className="btn">Legg til</button>
+            <SubmitButton className="btn" pendingLabel="Legger til …">Legg til</SubmitButton>
           </form>
         </section>
       )}

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { Spinner } from "@/components/pending";
 import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/db-errors";
 import { createLogger } from "@/lib/log";
@@ -10,7 +11,7 @@ const log = createLogger("trip");
 export default function JoinPage(props: PageProps<"/bli-med/[code]">) {
   return (
     <main className="mx-auto max-w-xl px-4 py-10">
-      <Suspense fallback={<p className="muted">Melder deg på …</p>}>
+      <Suspense fallback={<p className="muted flex items-center gap-2"><Spinner /> Melder deg på …</p>}>
         <Join params={props.params} />
       </Suspense>
     </main>

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
+import { SubmitButton } from "@/components/pending";
 import { OrganizerOnly } from "@/components/organizer-only";
 import { PlanTabs } from "../plan-tabs";
 import { fmtDate } from "@/lib/util";
@@ -49,7 +50,7 @@ async function Plan({ params }: { params: PageProps<"/tur/[id]/plan">["params"] 
                   {it.location && <p className="muted">📍 {it.location}</p>}
                   {it.description && <p className="mt-1 whitespace-pre-wrap text-sm">{it.description}</p>}
                 </div>
-                <form action={deletePlanItem.bind(null, it.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
+                <form action={deletePlanItem.bind(null, it.id)}><SubmitButton icon className="btn-icon" aria-label="Slett" pendingLabel="Sletter …">✕</SubmitButton></form>
               </li>
             ))}
             {!(byDay.get(day) ?? []).length && <li className="muted py-2 pl-[5.2rem]">Ingenting planlagt ennå.</li>}
@@ -70,7 +71,7 @@ async function Plan({ params }: { params: PageProps<"/tur/[id]/plan">["params"] 
             <div><label className="label">Sted</label><input name="location" className="input" /></div>
           </div>
           <div><label className="label">Notater</label><textarea name="description" rows={3} className="input" /></div>
-          <button className="btn">Legg til</button>
+          <SubmitButton className="btn" pendingLabel="Legger til …">Legg til</SubmitButton>
         </form>
       </section>
     </>
