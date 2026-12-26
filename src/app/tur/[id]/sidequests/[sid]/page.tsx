@@ -9,6 +9,8 @@ import { describeCriteria, repeatsWeekly, type SimpleWorkout } from "@/lib/task-
 import { summarizeTasks, weeksHistoryStart } from "@/lib/weekly-progress";
 import { osloToday } from "@/lib/payments";
 import { boardTotal, boardValue, sidequestEnd, sortBoard, usesWorkouts, type BoardMetric, type Sidequest, type Task } from "@/lib/sidequests";
+import { type TaskPhoto } from "@/lib/photo-rules";
+import { TaskPhotoSection } from "@/components/task-photo-section";
 import { WeeklyTasks } from "@/components/weekly-tasks";
 import { ActionForm } from "@/components/action-form";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
@@ -39,7 +41,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
   const metric: BoardMetric = sp.vis === "minutter" ? "minutter" : "km";
   const { supabase, user } = await requireUser();
   const today = osloToday();
-  const [{ trip, isOrganizer }, { data: sq }, { data: tasks }, { data: memberIds }, { data: done }, { data: points }, { data: myWorkouts }] = await Promise.all([
+  const [{ trip, isOrganizer }, { data: sq }, { data: tasks }, { data: memberIds }, { data: done }, { data: points }, { data: photos }, { data: myWorkouts }] = await Promise.all([
     getTripContext(id),
     supabase.from("sidequests").select("*").eq("id", sid).eq("trip_id", id).maybeSingle<Sidequest>(),
     supabase.from("sidequest_tasks").select("*").eq("sidequest_id", sid).order("sort").order("created_at").returns<Task[]>(),
@@ -47,12 +49,18 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
     supabase.from("task_completions").select("task_id, user_id, source, periods, profiles(display_name, avatar_url), sidequest_tasks!inner(sidequest_id)")
       .eq("sidequest_tasks.sidequest_id", sid).returns<Done[]>(),
     supabase.rpc("sidequest_points", { p_sidequest: sid }) as unknown as Promise<{ data: PointsRow[] | null }>,
+    supabase.from("task_photos").select("id, task_id, user_id, created_at, profiles(display_name), sidequest_tasks!inner(sidequest_id)")
+      .eq("sidequest_tasks.sidequest_id", sid).order("created_at").returns<TaskPhoto[]>(),
     // Egne økter i ukene som vises under «Hver uke». +02:00 er tidligst mulige midnatt i Norge, og weeklyProgress plasserer øktene i riktig uke.
     supabase.from("workouts").select("sport_type, distance_m, moving_time_s, started_at").eq("user_id", user.id)
       .gte("started_at", `${weeksHistoryStart(today)}T00:00:00+02:00`).returns<SimpleWorkout[]>(),
   ]);
   if (!sq) notFound();
   const until = sidequestEnd(sq, trip.starts_on);
+  const photoSection = (t: Task) => (
+    <TaskPhotoSection task={t} photos={(photos ?? []).filter((p) => p.task_id === t.id)} userId={user.id} isOrganizer={isOrganizer}
+      done={(done ?? []).some((c) => c.task_id === t.id && c.user_id === user.id)} />
+  );
   const summary = summarizeTasks(tasks ?? [], (done ?? []).filter((c) => c.user_id === user.id));
   const weekly = (tasks ?? []).filter((t) => repeatsWeekly(t.criteria));
   const once = (tasks ?? []).filter((t) => !repeatsWeekly(t.criteria));
@@ -94,7 +102,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
       </section>
 
       {weekly.length > 0 && (
-        <WeeklyTasks tasks={weekly} completions={done ?? []} workouts={myWorkouts ?? []} userId={user.id} from={sq.starts_on} to={until} today={today}
+        <WeeklyTasks tasks={weekly} completions={done ?? []} workouts={myWorkouts ?? []} userId={user.id} from={sq.starts_on} to={until} today={today} extra={photoSection}
           action={(t) => isOrganizer && <form action={deleteTask.bind(null, t.id)}><SubmitButton icon className="btn-icon -mr-2 -mt-2" aria-label={`Slett ${t.title}`} pendingLabel="Sletter …">✕</SubmitButton></form>} />
       )}
 
@@ -104,10 +112,13 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
           {once.map((t) => {
             const mine = (done ?? []).find((c) => c.task_id === t.id && c.user_id === user.id);
             const others = (done ?? []).filter((c) => c.task_id === t.id && c.user_id !== user.id);
+            const needsPhoto = t.photo_required && !mine && !(photos ?? []).some((p) => p.task_id === t.id && p.user_id === user.id);
             const box = `mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${mine ? "bg-fjord-600 text-white" : "bg-white ring-2 ring-inset ring-slate-400"}`;
             return (
               <li key={t.id} className="flex items-start gap-3 py-3.5">
-                {t.rule === "manual" ? (
+                {t.rule === "manual" && needsPhoto ? (
+                  <span className={box} aria-hidden>📷</span>
+                ) : t.rule === "manual" ? (
                   <form action={toggleTask.bind(null, t.id, !!mine)}><SubmitButton icon className={box} aria-label={mine ? "Angre" : "Kryss av"}>{mine ? "✓" : ""}</SubmitButton></form>
                 ) : (
                   <span className={box}>{mine ? "✓" : "⚡"}</span>
@@ -115,7 +126,8 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${mine ? "text-slate-600" : ""}`}>{t.title}</p>
                   {t.description && <p className="text-sm text-slate-700">{t.description}</p>}
-                  <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : "Kryss av selv når du har gjort det"}</p>
+                  <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : t.photo_required ? "📷 Bilde påkrevd" : "Kryss av selv når du har gjort det"}</p>
+                  {photoSection(t)}
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
@@ -144,6 +156,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                 <label className="flex items-center gap-2"><input type="radio" name="rule" value="manual" defaultChecked /> Hver deltaker krysser av selv</label>
                 <label className="flex items-center gap-2"><input type="radio" name="rule" value="workout" /> ⚡ Automatisk av treningsøkter</label>
               </fieldset>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="photo_required" className="mt-1" /> <span>📷 Krev bilde for å få oppgaven godkjent <span className="block text-xs text-slate-600">Alle kan legge til bilder uansett. For ukemål holder det med ett bilde.</span></span></label>
               {/* Kravene til økter vises bare når oppgaven løses av treningsøkter. */}
               <div className="hidden gap-3 [form:has(input[value=workout]:checked)_&]:grid">
               <p className="text-xs text-slate-600">Økter fra Strava og økter registrert i appen teller. Tomme felt betyr ingen krav.</p>

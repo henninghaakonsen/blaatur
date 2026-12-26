@@ -9,6 +9,8 @@ type Props = {
   tasks: Task[]; completions: Completion[]; workouts: SimpleWorkout[];
   userId: string; from: string; to: string; today: string;
   action?: (task: Task) => React.ReactNode;
+  /** Vises nederst på hver oppgave, f.eks. bilder. */
+  extra?: (task: Task) => React.ReactNode;
 };
 
 const goalText = (g: WeekGoal) => {
@@ -20,7 +22,7 @@ const goalText = (g: WeekGoal) => {
 const daysLeftText = (days: number) => (days === 0 ? "Siste dag" : `${days} ${days === 1 ? "dag" : "dager"} igjen`);
 
 /** Oppgaver som gir poeng for hver uke de klares. De blir aldri ferdige, så de har ingen vanlig hake. */
-export function WeeklyTasks({ tasks, completions, workouts, userId, from, to, today, action }: Props) {
+export function WeeklyTasks({ tasks, completions, workouts, userId, from, to, today, action, extra }: Props) {
   const items = tasks.map((task) => ({ task, progress: weeklyProgress(task.criteria, workouts, from, to, today) }));
   const current = items.find((i) => i.progress.current)?.progress.current;
   return (
@@ -47,6 +49,7 @@ export function WeeklyTasks({ tasks, completions, workouts, userId, from, to, to
               {progress.weeks.length > 0 && <WeekStrip progress={progress} />}
               <p className="mt-3 text-sm text-slate-600">{weeksLabel(weeks)} klart · {weeks * task.points} poeng så langt</p>
               {others.length > 0 && <Others completions={others} />}
+              {extra?.(task)}
             </li>
           );
         })}

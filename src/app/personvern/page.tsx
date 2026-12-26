@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 // Kontaktadresse for spørsmål og sletting. Vises offentlig.
 const CONTACT_EMAIL = "henninghaakonsen@gmail.com";
-const UPDATED = "23. desember 2026";
+const UPDATED = "26. desember 2026";
 
 export default function PrivacyPage() {
   return (
@@ -38,13 +38,18 @@ export default function PrivacyPage() {
           <p>Selve betalingen skjer i Vipps. Appen får ikke vite noe fra Vipps, og lagrer ikke kort- eller kontonummer. Legger du som arrangør inn navn, nummer eller lenke til Vipps, ser alle på turen det. Det slettes når du fjerner det, ikke lenger er arrangør eller sletter kontoen din.</p>
         </Section>
 
+        <Section title="Bilder">
+          <p>Legger du til et bilde på en oppgave, <b>ser alle på turen det</b>, sammen med navnet ditt. Vi fjerner posisjon, kameramodell og annen skjult informasjon før bildet lagres.</p>
+          <p>Du kan når som helst slette dine egne bilder. Arrangørene kan slette alle. Bildene slettes også når oppgaven eller turen slettes, når du ikke lenger er med på turen, og når du sletter kontoen din.</p>
+        </Section>
+
         <Section title="Varsler">
           <p>Slår du på varsler, lagrer vi en varslingsadresse fra nettleseren din, slik at vi kan sende deg hint og nyheter om turen. Adressen sier ikke hvem du er utenfor appen. Du kan slå av varsler under Profil eller i innstillingene på telefonen.</p>
         </Section>
 
         <Section title="Hvem som behandler dataene">
           <ul className="flex list-disc flex-col gap-2 pl-5">
-            <li><b>Supabase</b> lagrer dataene dine og håndterer innloggingen.</li>
+            <li><b>Supabase</b> lagrer dataene og bildene dine og håndterer innloggingen.</li>
             <li><b>Vercel</b> drifter nettsiden.</li>
             <li><b>Google</b> brukes til innlogging, og <b>Strava</b> bare hvis du kobler til.</li>
           </ul>
@@ -52,7 +57,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="Hvor lenge vi lagrer">
-          <p>Vi lagrer opplysningene så lenge du har en konto. Når kontoen slettes, forsvinner profilen, medlemskapene, øktene, Strava-koblingen og varslingsadressene sammen med den.</p>
+          <p>Vi lagrer opplysningene så lenge du har en konto. Når kontoen slettes, forsvinner profilen, medlemskapene, øktene, bildene, Strava-koblingen og varslingsadressene sammen med den.</p>
         </Section>
 
         <Section title="Innsyn og sletting">

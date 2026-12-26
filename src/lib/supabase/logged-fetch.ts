@@ -3,6 +3,7 @@ import { createLogger } from "@/lib/log";
 const log = createLogger("db");
 
 function describe(pathname: string, method: string) {
+  if (pathname.includes("/storage/v1/")) return { message: "Fillageret svarte", target: "storage" };
   const rest = pathname.split("/rest/v1/")[1];
   if (!rest) return { message: "Supabase Auth svarte", target: pathname };
   if (rest.startsWith("rpc/")) return { message: "Databasefunksjon kjørt", target: rest.slice("rpc/".length) };

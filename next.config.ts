@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
+  // Bilder på oppgaver går gjennom en server action. Se PHOTO_MAX_BYTES i src/lib/photo-rules.ts.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

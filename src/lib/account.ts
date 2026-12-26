@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { deauthorize } from "@/lib/strava";
+import { removeDeletedPhotos } from "@/lib/photos";
 import { createLogger } from "@/lib/log";
 import { deletionBlockers, soloTrips, type Membership } from "@/lib/account-rules";
 
@@ -23,7 +24,7 @@ export async function memberships(userId: string): Promise<Membership[]> {
 
 /**
  * Sletter kontoen og alt som hører til: profil, medlemskap, økter, Strava-kobling (tilgangen trekkes også tilbake hos
- * Strava), varslingsadresser og avkrysninger. Turer brukeren er alene på, slettes også. Turer andre er med på blir
+ * Strava), varslingsadresser, avkrysninger og bilder. Turer brukeren er alene på, slettes også. Turer andre er med på blir
  * stående. Returnerer turene som stopper slettingen fordi brukeren er eneste arrangør.
  */
 export async function deleteAccount(userId: string) {
@@ -44,6 +45,7 @@ export async function deleteAccount(userId: string) {
   // Profilen og alt som peker på den slettes via «on delete cascade» fra auth.users.
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) throw new Error(`Kunne ikke slette brukeren: ${error.message}`);
+  await removeDeletedPhotos();
   log.info({ userId, deletedTrips: solo.length }, "Kontoen er slettet");
   return { deleted: true as const, blockers: [] };
 }
