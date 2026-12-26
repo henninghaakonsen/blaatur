@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { getTripContext } from "@/lib/trip";
 import { ProfileLink } from "@/components/profile-link";
-import { BACK_LINK, Chevron, TopBar } from "@/components/ui";
+import { BackLink } from "@/components/back-link";
+import { TopBar } from "@/components/ui";
 import { TripNav } from "./trip-nav";
 import { InstallBanner } from "@/components/install-guide";
 
@@ -20,14 +20,10 @@ export default function TripLayout(props: LayoutProps<"/tur/[id]">) {
 
 async function Header({ params }: { params: LayoutProps<"/tur/[id]">["params"] }) {
   const { id } = await params;
-  const { trip, profile, isOrganizer } = await getTripContext(id);
+  const { profile, isOrganizer } = await getTripContext(id);
   return (
     <>
-      <TopBar back={
-        <Link href="/" aria-label={`${trip.name}, til alle turer`} className={BACK_LINK}>
-          <Chevron direction="left" className="text-slate-600" /><span className="truncate">{trip.name}</span>
-        </Link>
-      }>
+      <TopBar back={<BackLink />}>
         {isOrganizer && <span className="chip bg-sun-100 text-fjord-950">Arrangør</span>}
         <ProfileLink profile={profile} />
       </TopBar>

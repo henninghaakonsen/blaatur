@@ -7,7 +7,8 @@ import { confirmed, deletionBlockers, DELETE_CONFIRM_WORD } from "@/lib/account-
 import { createAdminClient, getSessionUser, getUser } from "@/lib/supabase/server";
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
-import { BACK_LINK, Chevron, PageTitle, TopBar } from "@/components/ui";
+import { BackLink } from "@/components/back-link";
+import { PageTitle, TopBar } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
 import { fmtDate } from "@/lib/util";
@@ -28,9 +29,9 @@ async function removeAccount(f: FormData) {
   "use server";
   const { supabase, user } = await getUser();
   if (!user) redirect("/");
-  if (!confirmed(f.get("confirm"))) redirect("/profil?slett=bekreft#slett");
+  if (!confirmed(f.get("confirm"))) redirect("/profil?slett=bekreft#slett", "replace");
   const result = await deleteAccount(user.id);
-  if (!result.deleted) redirect("/profil?slett=arrangor#slett");
+  if (!result.deleted) redirect("/profil?slett=arrangor#slett", "replace");
   await supabase.auth.signOut();
   redirect("/?slettet=1");
 }
@@ -58,7 +59,7 @@ async function setShareStrava(share: boolean) {
 export default function ProfilePage(props: PageProps<"/profil">) {
   return (
     <div className="min-h-full pb-28">
-      <TopBar maxWidth="max-w-xl" back={<Link href="/" className={BACK_LINK}><Chevron direction="left" className="text-slate-600" /> Alle turer</Link>} />
+      <TopBar maxWidth="max-w-xl" back={<BackLink />} />
       <main className="mx-auto flex max-w-xl flex-col gap-6 px-5 pt-3">
         <PageTitle title="Profil og varsler" />
         <Suspense fallback={<div className="skeleton h-40" />}>

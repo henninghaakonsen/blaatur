@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { BACK_LINK, Chevron, PageTitle, TopBar } from "@/components/ui";
+import { BackLink } from "@/components/back-link";
+import { PageTitle, TopBar } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Personvern – Blåtur",
@@ -14,7 +14,7 @@ const UPDATED = "23. desember 2026";
 export default function PrivacyPage() {
   return (
     <div className="min-h-full pb-12">
-      <TopBar maxWidth="max-w-xl" back={<Link href="/" className={BACK_LINK}><Chevron direction="left" className="text-slate-600" /> Forsiden</Link>} />
+      <TopBar maxWidth="max-w-xl" back={<BackLink />} />
       <main className="mx-auto flex max-w-xl flex-col gap-6 px-5 pt-3 leading-relaxed text-slate-800">
         <PageTitle title="Personvern" sub="Hva Blåtur lagrer om deg, hvem som ser det, og hvordan du får det slettet." />
         <Section title="Kort fortalt">

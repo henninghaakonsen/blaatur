@@ -45,7 +45,10 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
 
   return (
     <>
-      <Countdown today={today} trip={trip} />
+      <div>
+        <p className="mb-2 break-words font-semibold text-slate-600">{trip.name}</p>
+        <Countdown today={today} trip={trip} />
+      </div>
       <JourneyTimeline
         journey={journey}
         packCount={packCount ?? 0}
