@@ -101,6 +101,21 @@ Demoen med oppdiktede data ligger ikke åpent. Sett `DEMO_SECRET` i Vercel til e
 `/demo` gir 404 i produksjon, og uten `DEMO_SECRET` er demoen av. Lokalt med `npm run dev` virker `/demo` som før.
 Siden har `noindex` og sender ingen referrer, så adressen lekker ikke via søkemotorer eller lenker.
 
+## Logging
+Serveren logger én JSON-linje per hendelse med [pino](https://getpino.io), også når det går bra. Alt går gjennom `createLogger` i `src/lib/log.ts`.
+Se dem i Vercel → prosjektet → **Logs**. Slå på *Live* mens du tester: på Hobby-planen lagres loggene bare i én time.
+
+| Søk på | Du ser |
+|---|---|
+| `"component":"strava"` | Tilkobling, hvert kall til Strava (status, tid, kvote), historikk og lagrede økter |
+| `"component":"strava-webhook"` | Hendelser fra Strava: mottatt, ignorert (og hvorfor), behandlet |
+| `"component":"cron"` | Den daglige jobben |
+| `"component":"push"`, `"auth"`, `"trip"`, `"payment"`, `"account"` | Varsler, innlogging, endringer på turen, betaling og kontosletting |
+| `"component":"server"` | Uventede feil. `digest` er feilkoden brukeren ser |
+
+«Strava-historikk ferdig» viser `fetched` (hentet), `saved` (lagret), `skippedPrivate`, `skippedInvalid` og `stoppedBy`.
+Logg bare interne id-er og tall, aldri tokens, navn, e-post, Strava-id-er, invitasjonskoder eller innhold fra turen.
+
 ## Tester
 ```sh
 npm test                    # enhetstester (raske, ingen database)

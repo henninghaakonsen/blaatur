@@ -24,7 +24,7 @@ beforeEach(async () => {
   vi.resetModules(); // nullstiller kvotepausen
   vi.stubEnv("STRAVA_CLIENT_ID", "1");
   vi.stubEnv("STRAVA_CLIENT_SECRET", "s");
-  for (const m of ["error", "warn", "info"] as const) vi.spyOn(console, m).mockImplementation(() => {});
+  for (const m of ["error", "warn", "log"] as const) vi.spyOn(console, m).mockImplementation(() => {});
   tables = {
     strava_accounts: [account()],
     workouts: [{ id: "w1", user_id: ME, source: "strava", strava_id: 1 }, { id: "w2", user_id: ME, source: "manual", strava_id: null }],
@@ -47,6 +47,7 @@ async function settle<T>(p: Promise<T>): Promise<T> {
   await vi.runAllTimersAsync();
   return p;
 }
+const logged = () => (["log", "warn", "error"] as const).flatMap((m) => vi.mocked(console[m]).mock.calls.map(([line]) => JSON.parse(line as string)));
 const expectForgotten = () => {
   expect(tables.strava_accounts).toEqual([]);
   expect(tables.workouts.map((w) => w.id)).toEqual(["w2"]);
@@ -187,6 +188,33 @@ describe("aktiviteter", () => {
     expectKept();
     await settle(strava.removeActivity(ME, ATHLETE, 1, true));
     expect(tables.workouts.map((w) => w.id)).toEqual(["w2"]);
+  });
+});
+
+describe("logging", () => {
+  it("oppsummerer hvor mange økter som ble hentet, lagret og filtrert bort", async () => {
+    replies.api = [() => json([activity(5), activity(6, { visibility: "only_me" }), activity(7, { distance: 9_000_000 })]), () => json([])];
+    await settle(strava.backfill(ME, new Date()));
+    expect(logged()).toContainEqual(expect.objectContaining({
+      level: "info", component: "strava", msg: "Strava-historikk ferdig", userId: ME,
+      pages: 1, fetched: 3, saved: 1, skippedPrivate: 1, skippedInvalid: 1, stoppedBy: "ingen flere",
+    }));
+  });
+
+  it("melder null lagrede økter når brukeren kobler fra underveis", async () => {
+    replies.api = [() => { tables.strava_accounts = []; return json([activity(5)]); }];
+    await settle(strava.backfill(ME, new Date()));
+    expect(logged()).toContainEqual(expect.objectContaining({ msg: "Strava-historikk ferdig", saved: 0, stoppedBy: "frakoblet" }));
+  });
+
+  it("logger kall til Strava uten tokens, Strava-id-er eller navn på økter", async () => {
+    tables.strava_accounts = [account({ access_token: "hemmelig1", refresh_token: "hemmelig2", expires_at: iso(-HOUR) })];
+    replies.token = [() => json({ access_token: "hemmelig3", refresh_token: "hemmelig4", expires_at: 2_000_000_000 })];
+    replies.api = [() => json(activity(987654321, { name: "Hemmeligtur" }))];
+    await settle(strava.syncActivity(ME, ATHLETE, 987654321));
+    expect(logged().map((l) => l.msg)).toEqual(["Strava svarte", "Strava-token fornyet", "Strava svarte", "Økt fra Strava lagret"]);
+    expect(logged()[2]).toMatchObject({ method: "GET", path: "/api/v3/activities/:id", status: 200 });
+    expect(JSON.stringify(logged())).not.toMatch(/hemmelig|987654321/i);
   });
 });
 
