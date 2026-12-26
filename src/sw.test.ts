@@ -11,8 +11,10 @@ let onClick: Handler;
 const matchAll = vi.fn();
 const openWindow = vi.fn();
 const match = vi.fn();
+let savedHome: string | undefined;
 beforeEach(() => {
   match.mockReset().mockResolvedValue(START);
+  savedHome = undefined;
   const handlers: Record<string, Handler> = {};
   runInNewContext(readFileSync("public/sw.js", "utf8"), {
     self: {
@@ -20,7 +22,7 @@ beforeEach(() => {
       location: { origin: "https://blatur.test" },
       clients: { matchAll, openWindow },
     },
-    caches: { match },
+    caches: { match, open: async () => ({ match: async () => savedHome, delete: async () => { savedHome = undefined; } }) },
     fetch: async () => NETWORK,
     URL,
   });
@@ -36,6 +38,12 @@ async function visit(path: string, request: object = {}) {
 }
 
 describe("oppstart fra hjemskjermen", () => {
+  it("viser den lagrede forsiden, men bare én gang", async () => {
+    savedHome = "forsiden";
+    expect(await visit("/")).toBe("forsiden");
+    expect(await visit("/")).toBe(START);
+  });
+
   it("viser den lagrede oppstartssiden med en gang", async () => {
     expect(await visit("/")).toBe(START);
   });
