@@ -50,13 +50,13 @@ async function HomeProfileLink() {
 type TripRow = { role: "organizer" | "participant"; trips: { id: string; name: string; starts_on: string; ends_on: string } };
 
 async function loadTrips(supabase: Awaited<ReturnType<typeof getSessionUser>>["supabase"], userId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("trip_members")
     .select("role, trips(id, name, starts_on, ends_on)")
     .eq("user_id", userId)
     .returns<TripRow[]>();
   const trips = (data ?? []).sort((a, b) => a.trips.starts_on.localeCompare(b.trips.starts_on));
-  return { trips, loadedAt: Date.now() };
+  return { trips, loadedAt: error ? null : Date.now() };
 }
 
 async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
@@ -134,7 +134,8 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <LogoutButton email={user.email} />
       </section>
       <InstallBanner />
-      <SavedHome renderedAt={loadedAt} />
+      {/* En tom liste etter en feil skal ikke lagres. */}
+      {loadedAt && <SavedHome renderedAt={loadedAt} />}
     </>
   );
 }
