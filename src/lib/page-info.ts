@@ -3,7 +3,7 @@ export const PAGE_HEADER = "x-blatur-path";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const ID_NAMES: Record<string, string> = { tur: "tripId", sidequests: "sidequestId", gruppe: "sidequestId", oppgave: "taskId" };
-const WORDS = new Set(["tur", "sidequests", "gruppe", "oppgave", "ny", "betaling", "gjengen", "hint", "pakkeliste", "plan", "profil", "bli-med", "installer", "personvern"]);
+const WORDS = new Set(["tur", "sidequests", "gruppe", "oppgave", "ny", "betaling", "gjengen", "hint", "pakkeliste", "plan", "profil", "bli-med", "installer", "apne", "personvern"]);
 
 /**
  * Siden som mønster («/tur/:tripId/plan») og de interne id-ene i adressen, til loggen. Alt ukjent blir «:ukjent», fordi adressen

@@ -2,29 +2,33 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-// Åpnes appen fra hjemskjermen, vises forsiden slik den var sist med en gang. Siden henter selv nytt innhold og lagres
-// på nytt (se saved-home.tsx). Den brukes bare én gang: feiler den, går neste oppstart til nettet, så det kan ikke gå i ring.
-async function takeSavedHome() {
+const SAVED = "/oppstart/forside";
+
+// Åpnes appen fra hjemskjermen, vises siden den åpnes på slik den var sist med en gang: den kommende turen, ellers forsiden.
+// Siden henter selv nytt innhold og lagres på nytt (se saved-start.tsx). Den brukes bare én gang: feiler den, går neste
+// oppstart til nettet, så det kan ikke gå i ring. Uten lagret side vises ikonet mens siden hentes. Den går selv videre til
+// /apne?apnet=1, som aldri fanges her. Sidene er bare lagret i installert app på iPhone. Alt annet går rett til nettet.
+async function savedPage(path, isLaunch) {
   const cache = await caches.open("forside");
-  const home = await cache.match("/oppstart/forside");
-  if (home) await cache.delete("/oppstart/forside");
-  return home;
+  const saved = await cache.match(SAVED);
+  if (saved) {
+    const savedPath = saved.headers.get("X-Blatur-Path") || "/";
+    if (savedPath === path) {
+      await cache.delete(SAVED);
+      return saved;
+    }
+    if (isLaunch) return Response.redirect(savedPath); // kommer tilbake hit med riktig adresse
+  }
+  return isLaunch ? caches.match("/oppstart/start.html") : undefined;
 }
 
-// Uten lagret forside vises en liten side med ikonet mens forsiden hentes.
-// Den går selv videre til /?apnet=1, som aldri fanges her.
-// Sidene er bare lagret i installert app på iPhone (se register-sw.tsx). Alt annet går rett til nettet.
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.mode !== "navigate" || request.method !== "GET" || request.referrer) return;
-  const url = new URL(request.url);
-  if (url.pathname !== "/" || url.search) return;
-  event.respondWith(
-    takeSavedHome()
-      .then((home) => home || caches.match("/oppstart/start.html"))
-      .catch(() => undefined)
-      .then((saved) => saved || fetch(request)),
-  );
+  const { pathname, search } = new URL(request.url);
+  const isLaunch = pathname === "/" || pathname === "/apne";
+  if (search || !(isLaunch || pathname.startsWith("/tur/"))) return;
+  event.respondWith(savedPage(pathname, isLaunch).catch(() => undefined).then((saved) => saved || fetch(request)));
 });
 
 self.addEventListener("push", (event) => {

@@ -7,7 +7,7 @@ import { GoogleLogin } from "@/components/google-login";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
 import { SubmitButton } from "@/components/pending";
-import { ForgetSavedHome, SavedHome } from "@/components/saved-home";
+import { ForgetSavedStart, SavedStart } from "@/components/saved-start";
 import { joinTrip } from "./actions";
 import { CreateTripForm } from "@/components/create-trip-form";
 import { daysUntil, fmtDate, safeNext } from "@/lib/util";
@@ -73,7 +73,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
   if (!user) {
     return (
       <section className="card flex flex-col gap-4">
-        <ForgetSavedHome />
+        <ForgetSavedStart />
         <ul className="flex flex-col gap-3 text-sm">
           <li className="flex gap-3"><span className="text-xl">🤫</span><span><b>Arrangørene</b> legger plan, aktiviteter og pakkeliste. Ingen andre ser det.</span></li>
           <li className="flex gap-3"><span className="text-xl">🔍</span><span><b>Hint</b> slippes litt etter litt, med varsel på mobilen.</span></li>
@@ -135,7 +135,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       </section>
       <InstallBanner />
       {/* En tom liste etter en feil skal ikke lagres. */}
-      {loadedAt && <SavedHome renderedAt={loadedAt} />}
+      {loadedAt && <SavedStart renderedAt={loadedAt} />}
     </>
   );
 }
