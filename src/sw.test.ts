@@ -11,10 +11,12 @@ let onClick: Handler;
 const matchAll = vi.fn();
 const openWindow = vi.fn();
 const match = vi.fn();
-let savedHome: string | undefined;
+type Saved = { headers: Headers };
+let saved: Saved | undefined;
+const savedCopy = (path: string): Saved => ({ headers: new Headers({ "X-Blatur-Path": path }) });
 beforeEach(() => {
   match.mockReset().mockResolvedValue(START);
-  savedHome = undefined;
+  saved = undefined;
   const handlers: Record<string, Handler> = {};
   runInNewContext(readFileSync("public/sw.js", "utf8"), {
     self: {
@@ -22,8 +24,9 @@ beforeEach(() => {
       location: { origin: "https://blatur.test" },
       clients: { matchAll, openWindow },
     },
-    caches: { match, open: async () => ({ match: async () => savedHome, delete: async () => { savedHome = undefined; } }) },
+    caches: { match, open: async () => ({ match: async () => saved, delete: async () => { saved = undefined; } }) },
     fetch: async () => NETWORK,
+    Response: { redirect: (to: string) => `videre til ${to}` },
     URL,
   });
   onFetch = handlers.fetch;
@@ -38,10 +41,25 @@ async function visit(path: string, request: object = {}) {
 }
 
 describe("oppstart fra hjemskjermen", () => {
-  it("viser den lagrede forsiden, men bare én gang", async () => {
-    savedHome = "forsiden";
-    expect(await visit("/")).toBe("forsiden");
+  it("går rett til den lagrede turen, og viser kopien bare én gang", async () => {
+    const trip = savedCopy("/tur/1");
+    saved = trip;
+    expect(await visit("/")).toBe("videre til /tur/1");
+    expect(await visit("/tur/1")).toBe(trip);
+    expect(await visit("/tur/1")).toBe(NETWORK);
     expect(await visit("/")).toBe(START);
+  });
+
+  it("viser den lagrede forsiden når ingen tur kommer", async () => {
+    const home = savedCopy("/");
+    saved = home;
+    expect(await visit("/apne")).toBe("videre til /");
+    expect(await visit("/")).toBe(home);
+  });
+
+  it("viser ikke den lagrede turen på en annen tur", async () => {
+    saved = savedCopy("/tur/1");
+    expect(await visit("/tur/2")).toBe(NETWORK);
   });
 
   it("viser den lagrede oppstartssiden med en gang", async () => {
@@ -63,22 +81,26 @@ describe("oppstart fra hjemskjermen", () => {
 
   it("lar innlogging, andre sider og klikk inne i appen være", async () => {
     expect(await visit("/?code=abc")).toBeUndefined();
-    expect(await visit("/tur/1")).toBeUndefined();
+    expect(await visit("/tur/1", { referrer: "https://blatur.test/" })).toBeUndefined();
+    expect(await visit("/profil")).toBeUndefined();
     expect(await visit("/", { referrer: "https://blatur.test/profil" })).toBeUndefined();
     expect(await visit("/", { mode: "cors" })).toBeUndefined();
+    expect(await visit("/", { isReloadNavigation: true })).toBeUndefined();
   });
 });
 
 describe("klikk på varsel", () => {
-  it("henter fram appen når den ble åpnet fra hjemskjermen", async () => {
+  it("henter fram den åpne appen og ber den gå til siden, selv om brukeren har gått videre", async () => {
     const focus = vi.fn();
-    matchAll.mockResolvedValue([{ url: "https://blatur.test/?apnet=1", focus }]);
+    const postMessage = vi.fn();
+    matchAll.mockResolvedValue([{ url: "https://blatur.test/tur/1", focus, postMessage }]);
     let done: Promise<unknown> | undefined;
 
-    onClick({ notification: { close: () => {}, data: { url: "/" } }, waitUntil: (p: Promise<unknown>) => { done = p; } });
+    onClick({ notification: { close: () => {}, data: { url: "/tur/1" } }, waitUntil: (p: Promise<unknown>) => { done = p; } });
     await done;
 
     expect(focus).toHaveBeenCalledOnce();
+    expect(postMessage).toHaveBeenCalledWith({ open: "/tur/1" });
     expect(openWindow).not.toHaveBeenCalled();
   });
 });

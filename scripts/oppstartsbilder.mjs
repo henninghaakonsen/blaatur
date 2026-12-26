@@ -24,7 +24,7 @@ for (const [width, height, ratio] of IPHONE_SCREENS) {
 const icon = (await roundedIcon(ICON_SIZE * 3)).toString("base64");
 await writeFile(new URL("start.html", OUT), `<!doctype html>
 <html lang="nb">
-<!-- Laget av scripts/oppstartsbilder.mjs. Vises av sw.js mens forsiden hentes. -->
+<!-- Laget av scripts/oppstartsbilder.mjs. Vises av sw.js mens siden hentes. -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -40,9 +40,9 @@ img { position: fixed; left: 50%; top: 50%; width: ${ICON_SIZE}px; height: ${ICO
 <script>
 // Siden starter under statuslinjen. Regn fra skjermens midte, så ikonet står likt som i oppstartsbildet.
 if (screen.height > innerHeight) document.querySelector("img").style.top = innerHeight - screen.height / 2 + "px";
-// Vent til ikonet er tegnet. Nettleseren lar det stå til forsiden er klar. Tidsuret tar over hvis ingenting tegnes.
+// Vent til ikonet er tegnet. Nettleseren lar det stå til siden er klar. Tidsuret tar over hvis ingenting tegnes.
 let opened = false;
-function openApp() { if (!opened) { opened = true; location.replace("/?apnet=1"); } }
+function openApp() { if (!opened) { opened = true; location.replace("/apne?apnet=1"); } }
 requestAnimationFrame(() => setTimeout(openApp));
 setTimeout(openApp, 300);
 </script>

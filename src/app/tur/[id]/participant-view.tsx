@@ -2,10 +2,14 @@
 import { useActionState } from "react";
 import { PendingButton } from "@/components/pending";
 import type { FormState } from "@/components/action-form";
+import { forgetStart } from "@/lib/saved-start";
 import { setParticipantView } from "./preview-actions";
 
 function useParticipantView(tripId: string, next: boolean) {
-  return useActionState<FormState>(() => setParticipantView(tripId, next), {});
+  return useActionState<FormState>(() => {
+    forgetStart().catch(() => {}); // appen skal ikke åpnes med den andre visningen neste gang
+    return setParticipantView(tripId, next);
+  }, {});
 }
 
 function SwapIcon() {

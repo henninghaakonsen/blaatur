@@ -5,7 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Blåtur",
     short_name: "Blåtur",
     description: "Hemmelig tur, felles trening",
-    start_url: "/",
+    id: "/", // samme app som før startadressen ble endret
+    start_url: "/apne",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",

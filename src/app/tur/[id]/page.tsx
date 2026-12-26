@@ -7,6 +7,7 @@ import { notifyDueHints } from "@/lib/push";
 import { Countdown, JourneyTimeline } from "@/components/journey";
 import { CheckIcon } from "@/components/payment-status";
 import { OngoingPanel } from "@/components/ongoing-panel";
+import { SavedStart } from "@/components/saved-start";
 import { Chevron } from "@/components/ui";
 import { MAX_WEEKS, splitTasks, type GroupSummary, type SingleTask } from "@/lib/ongoing";
 import type { Completion } from "@/lib/sidequests";
@@ -60,6 +61,7 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
 
   return (
     <>
+      <SavedStart renderedAt={now.getTime()} />
       <div>
         <p className="mb-2 break-words font-semibold text-slate-600">{trip.name}</p>
         <Countdown today={today} trip={trip} />
