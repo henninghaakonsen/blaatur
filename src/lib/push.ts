@@ -5,36 +5,51 @@ import { createLogger } from "@/lib/log";
 
 const log = createLogger("push");
 
+// Leses når koden kjører. Skrives navnet rett på process.env, baker Next.js inn verdien ved bygging, og en nøkkel som er
+// lagt til senere, blir aldri brukt.
+const runtimeEnv = (name: string) => process.env[name]?.trim() || undefined;
+
 let configured = false;
 function configure() {
   if (configured) return true;
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const priv = process.env.VAPID_PRIVATE_KEY;
-  if (!pub || !priv) return false;
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://www.royeste.no", pub, priv);
+  const pub = runtimeEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY");
+  const priv = runtimeEnv("VAPID_PRIVATE_KEY");
+  if (!pub || !priv) {
+    log.warn({ hasPublicKey: !!pub, hasPrivateKey: !!priv }, "Varsler er ikke satt opp: VAPID-nøklene mangler i miljøet");
+    return false;
+  }
+  try {
+    webpush.setVapidDetails(runtimeEnv("VAPID_SUBJECT") ?? "https://www.royeste.no", pub, priv);
+  } catch {
+    // Feilen fra web-push gjentar verdien, som kan være en e-postadresse, så den logges ikke.
+    log.error("Varsler er ikke satt opp riktig: VAPID_SUBJECT eller en av VAPID-nøklene er ugyldig");
+    return false;
+  }
   configured = true;
   return true;
 }
 
+/** Den offentlige nøkkelen nettleseren trenger for å slå på varsler, eller null når serveren ikke kan sende varsler. */
+export const pushPublicKey = () => (configure() ? runtimeEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY")! : null);
+
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
-/** Sender varsel til brukere. Døde abonnement ryddes bort automatisk. */
-export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
-  if (!userIds.length) return;
-  if (!configure()) {
-    log.warn({ recipients: userIds.length }, "Sender ikke varsler: VAPID-nøklene mangler i miljøet");
-    return;
-  }
+const SEND_TIMEOUT_MS = 10_000;
+
+/** Sender varsel til brukere og svarer med hvor mange enheter som fikk det. Døde abonnement ryddes bort automatisk. */
+export async function sendPushToUsers(userIds: string[], payload: PushPayload, opts: { onlyEndpoint?: string } = {}): Promise<number> {
+  if (!userIds.length || !configure()) return 0;
   const admin = createAdminClient();
-  const { data: subs, error } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("user_id", userIds);
+  const query = admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("user_id", userIds);
+  const { data: subs, error } = await (opts.onlyEndpoint ? query.eq("endpoint", opts.onlyEndpoint) : query);
   if (error) {
     log.error({ err: error, recipients: userIds.length }, "Varslene ble ikke sendt: kunne ikke lese varslingsadressene");
-    return;
+    return 0;
   }
   const results = await Promise.all(
     (subs ?? []).map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload));
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { timeout: SEND_TIMEOUT_MS });
         return "sent";
       } catch (e) {
         const status = (e as { statusCode?: number }).statusCode;
@@ -49,6 +64,7 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
   );
   const count = (result: string) => results.filter((r) => r === result).length;
   log.info({ recipients: userIds.length, devices: results.length, sent: count("sent"), expired: count("expired"), failed: count("failed") }, "Varsler sendt");
+  return count("sent");
 }
 
 export async function sendPushToTrip(tripId: string, payload: PushPayload, opts: { exceptUserId?: string } = {}) {

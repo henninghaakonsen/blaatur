@@ -110,7 +110,7 @@ Alle variablene settes i Vercel → Settings → Environment Variables (Producti
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Fra strava.com/settings/api («Client ID» og «Client Secret»). Uten dem viser «Koble til Strava» en feilmelding |
 | `STRAVA_VERIFY_TOKEN` | Tilfeldig streng du velger selv. Må være satt når webhooken registreres |
 | `STRAVA_SUBSCRIPTION_ID` | Anbefalt. Id fra webhook-registreringen. Er den satt, ignoreres hendelser fra andre abonnementer, og slettede økter fjernes også når Strava er nede. Uten den virker synken likevel, fordi appen spør Strava før noe lagres eller slettes |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push (`VAPID_SUBJECT` = `mailto:din@epost`). Mangler de, sier «Slå på varsler» at varsler ikke er satt opp. `https://<domene>/api/push` svarer med den offentlige nøkkelen når alt er i orden, ellers 503 |
 | `CRON_SECRET` | Tilfeldig streng, Vercel sender den til cron-ruta |
 | `DEMO_SECRET` | Valgfri. Hemmelig sti til demoen (minst 16 tegn). Uten den er demoen av i produksjon |
 
@@ -164,3 +164,4 @@ Google-innlogging lokalt krever at Google-provideren er satt opp i `supabase/con
 - Når noen som deler Strava-økter laster opp en ny økt.
 - Ukesoppsummering mandager, én per tur der en treningsoppgave pågår.
 På iPhone må appen legges til på hjemskjermen (iOS 16.4+) før varsler kan slås på.
+Feiler det på telefonen, logges årsaken som «Varselknappen feilet hos brukeren» (`"component":"push"`, feltet `reason`).
