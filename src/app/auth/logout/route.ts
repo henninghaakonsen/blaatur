@@ -8,9 +8,10 @@ const log = createLogger("auth");
 // slik at man er logget ut i denne nettleseren selv om kallet til Supabase feiler.
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
+  const userId = await supabase.auth.getClaims().then(({ data }) => data?.claims.sub, () => undefined);
   const { error } = await supabase.auth.signOut({ scope: "local" }).catch((e: unknown) => ({ error: e }));
-  if (error) log.warn({ err: error }, "Supabase kunne ikke avslutte sesjonen. Brukeren logges ut i nettleseren likevel");
-  else log.info("Bruker logget ut");
+  if (error) log.warn({ err: error, userId }, "Supabase kunne ikke avslutte sesjonen. Brukeren logges ut i nettleseren likevel");
+  else log.info({ userId }, "Bruker logget ut");
   const response = NextResponse.redirect(new URL("/?utlogget=1", request.url), { status: 303 });
   for (const { name } of request.cookies.getAll()) {
     if (name.startsWith("sb-")) response.cookies.set(name, "", { path: "/", maxAge: 0 });

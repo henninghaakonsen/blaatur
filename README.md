@@ -107,6 +107,8 @@ Se dem i Vercel → prosjektet → **Logs**. Slå på *Live* mens du tester: på
 
 | Søk på | Du ser |
 |---|---|
+| `"component":"page"` | Sidevisninger: hvilken side, tur og bruker |
+| `"component":"db"` | Hver henting og endring av data: tabell (`target`), tid og, ved henting, antall rader. `as` er `user` eller `system` |
 | `"component":"strava"` | Tilkobling, hvert kall til Strava (status, tid, kvote), historikk og lagrede økter |
 | `"component":"strava-webhook"` | Hendelser fra Strava: mottatt, ignorert (og hvorfor), behandlet |
 | `"component":"cron"` | Den daglige jobben |
@@ -114,6 +116,8 @@ Se dem i Vercel → prosjektet → **Logs**. Slå på *Live* mens du tester: på
 | `"component":"server"` | Uventede feil. `digest` er feilkoden brukeren ser |
 
 «Strava-historikk ferdig» viser `fetched` (hentet), `saved` (lagret), `skippedPrivate`, `skippedInvalid` og `stoppedBy`.
+Installer- og personvernsiden logges ikke. En handling på en side tegner den på nytt og gir også «Side vist».
+Linjene fra samme forespørsel vises samlet i Vercel, så under en sidevisning ser du også dataene som ble hentet.
 Logg bare interne id-er og tall, aldri tokens, navn, e-post, Strava-id-er, invitasjonskoder eller innhold fra turen.
 
 ## Tester
