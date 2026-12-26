@@ -5,7 +5,7 @@ export type Sidequest = {
   starts_on: string; ends_on: string | null; published: boolean; sort: number;
 };
 export type Task = { id: string; sidequest_id: string; title: string; description: string | null; points: number; rule: "manual" | "workout"; criteria: WorkoutCriteria; sort: number };
-export type Completion = { task_id: string; user_id: string; source: "manual" | "workout" };
+export type Completion = { task_id: string; user_id: string; source: "manual" | "workout"; periods: number };
 
 /**
  * Trening er én av flere måter å løse en oppgave på. En sidequest viser treningsdelen (km-liste, økter,

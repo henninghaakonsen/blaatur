@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getTripContext, requireUser } from "@/lib/trip";
 import { SubmitButton } from "@/components/pending";
+import { summarizeTasks } from "@/lib/weekly-progress";
 import { usesWorkouts, type Completion, type Sidequest, type Task } from "@/lib/sidequests";
 import { Chevron, Empty, PageTitle, ProgressRing } from "@/components/ui";
 import { createSidequest } from "../actions";
@@ -10,17 +11,16 @@ export default function SidequestsPage(props: PageProps<"/tur/[id]/sidequests">)
   return <Suspense fallback={<div className="skeleton h-40" />}><List params={props.params} /></Suspense>;
 }
 
-type SidequestWithTasks = Sidequest & { sidequest_tasks: Pick<Task, "id" | "points" | "rule">[] };
+type SidequestWithTasks = Sidequest & { sidequest_tasks: Pick<Task, "id" | "points" | "rule" | "criteria">[] };
 
 async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["params"] }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
   const [{ trip, isOrganizer }, { data: sqs }, { data: mine }] = await Promise.all([
     getTripContext(id),
-    supabase.from("sidequests").select("*, sidequest_tasks(id, points, rule)").eq("trip_id", id).order("sort").order("created_at").returns<SidequestWithTasks[]>(),
-    supabase.from("task_completions").select("task_id").eq("user_id", user.id).returns<Pick<Completion, "task_id">[]>(),
+    supabase.from("sidequests").select("*, sidequest_tasks(id, points, rule, criteria)").eq("trip_id", id).order("sort").order("created_at").returns<SidequestWithTasks[]>(),
+    supabase.from("task_completions").select("task_id, periods").eq("user_id", user.id).returns<Pick<Completion, "task_id" | "periods">[]>(),
   ]);
-  const done = new Set((mine ?? []).map((c) => c.task_id));
 
   return (
     <>
@@ -28,11 +28,11 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
       {!(sqs ?? []).length && <div className="card"><Empty icon="🚩">{isOrganizer ? "Ingen sidequests ennå. Lag den første under." : "Arrangørene har ikke laget noen sidequests ennå."}</Empty></div>}
       {(sqs ?? []).map((sq) => {
         const ts = sq.sidequest_tasks;
-        const d = ts.filter((t) => done.has(t.id));
+        const summary = summarizeTasks(ts, mine ?? []);
         return (
           <Link key={sq.id} href={`/tur/${id}/sidequests/${sq.id}`} className="card card-link">
             <div className="flex items-center gap-4">
-              <ProgressRing value={d.length} max={ts.length}>{sq.emoji}</ProgressRing>
+              <ProgressRing value={summary.done} max={summary.total}>{sq.emoji}</ProgressRing>
               <div className="flex-1">
                 <p className="font-display text-xl font-bold">{sq.title}</p>
                 {sq.description && <p className="muted">{sq.description}</p>}
@@ -40,7 +40,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
               <Chevron className="text-slate-600" />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className="chip bg-fjord-50 text-fjord-700">{d.length} av {ts.length} oppgaver, {d.reduce((a, t) => a + t.points, 0)} poeng</span>
+              <span className="chip bg-fjord-50 text-fjord-700">{summary.text}, {summary.points} poeng</span>
               {usesWorkouts(ts) && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">⚡ Økter teller</span>}
               {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>

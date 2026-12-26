@@ -36,6 +36,12 @@ export function describeCriteria(c: WorkoutCriteria) {
   return parts.join(" ");
 }
 
+/** Om en økt teller for oppgaven: riktig aktivitet og lang nok. Perioden sjekkes for seg. */
+export const qualifies = (c: WorkoutCriteria, w: SimpleWorkout) =>
+  (!c.sports?.length || c.sports.includes(w.sport_type))
+  && w.distance_m >= (c.min_km ?? 0) * 1000
+  && w.moving_time_s >= (c.min_minutes ?? 0) * 60;
+
 function isoWeek(d: Date) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const day = (t.getUTCDay() + 6) % 7;
@@ -49,10 +55,7 @@ export function criteriaPeriods(c: WorkoutCriteria, workouts: SimpleWorkout[], f
   const toT = new Date(`${to}T23:59:59`).getTime();
   const q = workouts.filter((w) => {
     const t = new Date(w.started_at).getTime();
-    return t >= fromT && t <= toT
-      && (!c.sports?.length || c.sports.includes(w.sport_type))
-      && w.distance_m >= (c.min_km ?? 0) * 1000
-      && w.moving_time_s >= (c.min_minutes ?? 0) * 60;
+    return t >= fromT && t <= toT && qualifies(c, w);
   });
   const buckets = new Map<string, SimpleWorkout[]>();
   for (const w of q) {
