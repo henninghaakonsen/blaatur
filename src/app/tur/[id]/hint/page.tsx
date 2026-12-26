@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { OrganizerOnly } from "@/components/organizer-only";
 import { fmtDate } from "@/lib/util";
 import { addHint, deleteHint } from "../actions";
@@ -10,9 +10,12 @@ export default function HintPage(props: PageProps<"/tur/[id]/hint">) {
 
 async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"] }) {
   const { id } = await params;
-  const { supabase, isOrganizer } = await getTripContext(id);
+  const { supabase } = await requireUser();
+  const [{ isOrganizer }, { data }] = await Promise.all([
+    getTripContext(id),
+    supabase.from("hints").select("id, body, publish_at, notified_at").eq("trip_id", id).order("publish_at", { ascending: false }),
+  ]);
   if (!isOrganizer) return <OrganizerOnly />;
-  const { data } = await supabase.from("hints").select("id, body, publish_at, notified_at").eq("trip_id", id).order("publish_at", { ascending: false });
   const now = new Date();
 
   return (

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { OrganizerOnly } from "@/components/organizer-only";
 import { fmtDate } from "@/lib/util";
 import { addPlanItem, deletePlanItem } from "../actions";
@@ -14,10 +14,13 @@ type Item = { id: string; day: string; starts_at: string | null; kind: string; t
 
 async function Plan({ params }: { params: PageProps<"/tur/[id]/plan">["params"] }) {
   const { id } = await params;
-  const { supabase, trip, isOrganizer } = await getTripContext(id);
+  const { supabase } = await requireUser();
+  const [{ trip, isOrganizer }, { data }] = await Promise.all([
+    getTripContext(id),
+    supabase.from("plan_items").select("*").eq("trip_id", id)
+      .order("day").order("starts_at", { nullsFirst: true }).returns<Item[]>(),
+  ]);
   if (!isOrganizer) return <OrganizerOnly />;
-  const { data } = await supabase.from("plan_items").select("*").eq("trip_id", id)
-    .order("day").order("starts_at", { nullsFirst: true }).returns<Item[]>();
 
   const days: string[] = [];
   for (let d = new Date(`${trip.starts_on}T12:00:00Z`); d <= new Date(`${trip.ends_on}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));

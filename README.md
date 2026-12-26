@@ -68,6 +68,8 @@ Lenken må gå til `vipps.no` eller `vippsmobilepay.com`. Tabeller og regler lig
 2. **Strava**: lag app på https://www.strava.com/settings/api. Authorization Callback Domain = domenet ditt.
 3. **VAPID-nøkler**: `npx web-push generate-vapid-keys`.
 4. **Vercel**: importer repoet og sett miljøvariablene under. Cron i `vercel.json` kjører daglig kl. 07 UTC.
+   Funksjonene kjører i Frankfurt (`regions: ["fra1"]` i `vercel.json`), den nærmeste Vercel-regionen til databasen i Zürich
+   (`eu-central-2`). Flyttes databasen, må regionen endres med.
 5. **Strava-webhook** (én gang, etter deploy):
    ```sh
    curl -X POST https://www.strava.com/api/v3/push_subscriptions \

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { Empty } from "@/components/ui";
 import { addPackingItem, deletePackingItem, togglePackingReveal } from "../actions";
 
@@ -11,10 +11,13 @@ type Item = { id: string; item: string; category: string | null; revealed: boole
 
 async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["params"] }) {
   const { id } = await params;
-  const { supabase, isOrganizer } = await getTripContext(id);
+  const { supabase } = await requireUser();
   // RLS sørger for at deltakere bare får avslørte elementer.
-  const { data } = await supabase.from("packing_items").select("id, item, category, revealed").eq("trip_id", id)
-    .order("category", { nullsFirst: true }).order("created_at").returns<Item[]>();
+  const [{ isOrganizer }, { data }] = await Promise.all([
+    getTripContext(id),
+    supabase.from("packing_items").select("id, item, category, revealed").eq("trip_id", id)
+      .order("category", { nullsFirst: true }).order("created_at").returns<Item[]>(),
+  ]);
   const groups = new Map<string, Item[]>();
   for (const it of data ?? []) groups.set(it.category ?? "Annet", [...(groups.get(it.category ?? "Annet") ?? []), it]);
 

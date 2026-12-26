@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteAccount, memberships } from "@/lib/account";
 import { confirmed, deletionBlockers, DELETE_CONFIRM_WORD } from "@/lib/account-rules";
-import { createAdminClient, getUser } from "@/lib/supabase/server";
+import { createAdminClient, getSessionUser, getUser } from "@/lib/supabase/server";
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
 import { Mountains } from "@/components/ui";
@@ -69,15 +69,16 @@ export default function ProfilePage(props: PageProps<"/profil">) {
 
 async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["searchParams"] }) {
   const sp = await searchParams;
-  const { supabase, user } = await getUser();
+  const { supabase, user } = await getSessionUser();
   if (!user) return null;
-  const [{ data: profile }, { data: strava }] = await Promise.all([
+  const [{ data: profile }, { data: strava }, mine] = await Promise.all([
     supabase.from("profiles").select("display_name, share_strava").eq("id", user.id).single(),
     // Token-tabellen er stengt for klienter; vi leser bare om koblingen finnes.
     createAdminClient().from("strava_accounts").select("athlete_id, connected_at").eq("user_id", user.id).maybeSingle(),
+    memberships(user.id),
   ]);
   const msg = typeof sp.strava === "string" ? MESSAGES[sp.strava] : null;
-  const blockers = deletionBlockers(await memberships(user.id));
+  const blockers = deletionBlockers(mine);
 
   return (
     <>

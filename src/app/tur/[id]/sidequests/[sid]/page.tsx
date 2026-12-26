@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { describeCriteria, repeatsWeekly } from "@/lib/task-rules";
@@ -32,15 +32,17 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
   const sp = await searchParams;
   const period = sp.periode === "uke" ? "uke" : "totalt";
   const metric: BoardMetric = sp.vis === "minutter" ? "minutter" : "km";
-  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
-  const { data: sq } = await supabase.from("sidequests").select("*").eq("id", sid).eq("trip_id", id).maybeSingle<Sidequest>();
-  if (!sq) notFound();
-  const { data: tasks } = await supabase.from("sidequest_tasks").select("*").eq("sidequest_id", sid).order("sort").order("created_at").returns<Task[]>();
-  const taskIds = (tasks ?? []).map((t) => t.id);
-  const [{ data: done }, { data: points }] = await Promise.all([
-    supabase.from("task_completions").select("task_id, user_id, source, periods, profiles(display_name, avatar_url)").in("task_id", taskIds).returns<Done[]>(),
+  const { supabase, user } = await requireUser();
+  const [{ trip, isOrganizer }, { data: sq }, { data: tasks }, { data: memberIds }, { data: done }, { data: points }] = await Promise.all([
+    getTripContext(id),
+    supabase.from("sidequests").select("*").eq("id", sid).eq("trip_id", id).maybeSingle<Sidequest>(),
+    supabase.from("sidequest_tasks").select("*").eq("sidequest_id", sid).order("sort").order("created_at").returns<Task[]>(),
+    supabase.from("trip_members").select("user_id").eq("trip_id", id).returns<{ user_id: string }[]>(),
+    supabase.from("task_completions").select("task_id, user_id, source, periods, profiles(display_name, avatar_url), sidequest_tasks!inner(sidequest_id)")
+      .eq("sidequest_tasks.sidequest_id", sid).returns<Done[]>(),
     supabase.rpc("sidequest_points", { p_sidequest: sid }) as unknown as Promise<{ data: PointsRow[] | null }>,
   ]);
+  if (!sq) notFound();
   const until = sidequestEnd(sq, trip.starts_on);
 
   return (
@@ -147,21 +149,24 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         </ol>
       </section>
 
-      {usesWorkouts(tasks ?? []) && <Distance sq={sq} tripId={id} userId={user.id} period={period} metric={metric} until={until} />}
+      {usesWorkouts(tasks ?? []) && (
+        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+          <Distance sq={sq} memberIds={(memberIds ?? []).map((m) => m.user_id)} period={period} metric={metric} until={until} />
+        </Suspense>
+      )}
     </>
   );
 }
 
-async function Distance({ sq, tripId, userId, period, metric, until }: { sq: Sidequest; tripId: string; userId: string; period: "uke" | "totalt"; metric: BoardMetric; until: string }) {
-  const { supabase, user } = await getTripContext(tripId);
+async function Distance({ sq, memberIds, period, metric, until }: { sq: Sidequest; memberIds: string[]; period: "uke" | "totalt"; metric: BoardMetric; until: string }) {
+  const { supabase, user } = await requireUser();
   const weekStart = mondayThisWeek();
-  const { data: memberIds } = await supabase.from("trip_members").select("user_id").eq("trip_id", tripId);
   const [{ data: board }, { data: feed }, { data: strava }] = await Promise.all([
     supabase.rpc("sidequest_distance", { p_sidequest: sq.id, ...(period === "uke" ? { p_from: `${weekStart}T00:00:00+01:00` } : {}) }) as unknown as Promise<{ data: Row[] | null }>,
     supabase.from("workouts").select("id, user_id, source, strava_id, sport_type, name, distance_m, moving_time_s, started_at, profiles(display_name)")
-      .in("user_id", (memberIds ?? []).map((m) => m.user_id)).gte("started_at", sq.starts_on).lte("started_at", `${until}T23:59:59`)
+      .in("user_id", memberIds).gte("started_at", sq.starts_on).lte("started_at", `${until}T23:59:59`)
       .order("started_at", { ascending: false }).limit(15).returns<Workout[]>(),
-    createAdminClient().from("strava_accounts").select("user_id").eq("user_id", userId).maybeSingle(),
+    createAdminClient().from("strava_accounts").select("user_id").eq("user_id", user.id).maybeSingle(),
   ]);
   const rows = sortBoard(board ?? [], metric);
   const value = (r: Row) => boardValue(r, metric);
