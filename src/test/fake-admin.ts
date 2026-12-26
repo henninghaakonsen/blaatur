@@ -1,4 +1,4 @@
-// Liten Supabase-etterligning i minnet for enhetstestene. Støtter bare det Strava-koden bruker.
+// Liten Supabase-etterligning i minnet for enhetstestene. Støtter bare det testene trenger.
 type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
 
@@ -13,6 +13,7 @@ export function fakeAdmin(tables: Tables) {
         select: () => query,
         returns: () => query,
         eq: (k: string, v: unknown) => { filters.push((r) => r[k] === v); return query; },
+        in: (k: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[k])); return query; },
         lt: (k: string, v: string) => { filters.push((r) => String(r[k]) < v); return query; },
         order: (k: string) => { run = (rows) => [...rows].sort((a, b) => String(a[k]).localeCompare(String(b[k]))); return query; },
         limit: (n: number) => { max = n; return query; },

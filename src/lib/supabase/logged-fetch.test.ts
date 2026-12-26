@@ -20,6 +20,7 @@ describe("loggedFetch", () => {
   it.each([
     ["POST", "/rest/v1/hints", "Data endret", "hints"],
     ["POST", "/rest/v1/rpc/join_trip", "Databasefunksjon kjørt", "join_trip"],
+    ["POST", "/storage/v1/object/task-photos/tur/oppgave/bruker/bilde.jpg", "Fillageret svarte", "storage"],
     ["GET", "/auth/v1/user", "Supabase Auth svarte", "/auth/v1/user"],
   ])("beskriver %s %s", async (method, path, msg, target) => {
     reply({ headers: { "content-range": "*/*" } });

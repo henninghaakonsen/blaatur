@@ -8,6 +8,8 @@ import { osloToUtc } from "@/lib/util";
 import { createLogger } from "@/lib/log";
 import { friendlyDbError } from "@/lib/db-errors";
 import { checkSidequestDates } from "@/lib/sidequests";
+import { cleanJpeg, removeDeletedPhotos, storePhoto } from "@/lib/photos";
+import { MAX_PHOTOS_PER_TASK, PHOTO_MAX_BYTES } from "@/lib/photo-rules";
 import type { FormState } from "@/components/action-form";
 
 const log = createLogger("trip");
@@ -127,6 +129,7 @@ export async function removeMember(tripId: string, userId: string) {
   const { supabase, user, done } = await db("removeMember", { tripId, memberId: userId });
   const { error } = await supabase.from("trip_members").delete().eq("trip_id", tripId).eq("user_id", userId);
   done(error);
+  after(removeDeletedPhotos);
   if (userId === user.id) redirect("/");
   refresh();
 }
@@ -169,6 +172,7 @@ export async function deleteSidequest(tripId: string, id: string) {
   const { supabase, done } = await db("deleteSidequest", { tripId, sidequestId: id });
   const { error } = await supabase.from("sidequests").delete().eq("id", id);
   done(error);
+  after(removeDeletedPhotos);
   redirect(`/tur/${tripId}/sidequests`);
 }
 export async function addTask(sidequestId: string, f: FormData) {
@@ -185,11 +189,13 @@ export async function addTask(sidequestId: string, f: FormData) {
     : {};
   check((await supabase.from("sidequest_tasks").insert({
     sidequest_id: sidequestId, title: str(f, "title"), description: str(f, "description"), points: num("points") ?? 1, rule, criteria,
+    ...(f.get("photo_required") === "on" ? { photo_required: true } : {}), // utelatt ellers, så skjemaet virker før 0009 er kjørt
   })).error);
 }
 export async function deleteTask(id: string) {
   const { supabase, check } = await db("deleteTask", { taskId: id });
   check((await supabase.from("sidequest_tasks").delete().eq("id", id)).error);
+  after(removeDeletedPhotos);
 }
 export async function toggleTask(taskId: string, done: boolean) {
   const { supabase, user, check } = await db(done ? "undoTask" : "completeTask", { taskId });
@@ -197,4 +203,50 @@ export async function toggleTask(taskId: string, done: boolean) {
     ? await supabase.from("task_completions").delete().eq("task_id", taskId).eq("user_id", user.id).eq("source", "manual")
     : await supabase.from("task_completions").insert({ task_id: taskId, user_id: user.id, source: "manual" });
   check(error);
+}
+
+// ---- Bilder på oppgaver (0009_bilder.sql) ----
+export async function setPhotoRequired(taskId: string, required: boolean) {
+  const { supabase, check } = await db(required ? "requirePhoto" : "unrequirePhoto", { taskId });
+  check((await supabase.from("sidequest_tasks").update({ photo_required: required }).eq("id", taskId)).error);
+}
+/** Feil returneres som tekst, så deltakeren ser hva som er galt. Er bilde påkrevd, godkjenner databasen oppgaven. */
+export async function addTaskPhoto(taskId: string, f: FormData): Promise<FormState> {
+  const { supabase, user, check } = await db("addTaskPhoto", { taskId });
+  const failed = (error: { code?: string; message: string }): FormState => {
+    log.error({ action: "addTaskPhoto", userId: user.id, taskId, err: error }, "Handlingen feilet");
+    return { error: friendlyDbError(error) };
+  };
+  const file = f.get("photo");
+  if (!(file instanceof Blob) || !file.size) return { error: "Velg et bilde." };
+  if (file.size > PHOTO_MAX_BYTES) return { error: "Bildet er for stort. Prøv et annet." };
+
+  // RLS: raden finnes bare for den som er med på turen og ser sidequesten. Lagringen under bruker service role.
+  const { data: task, error: taskError } = await supabase.from("sidequest_tasks").select("sidequests(trip_id)").eq("id", taskId)
+    .maybeSingle<{ sidequests: { trip_id: string } }>();
+  if (taskError) return failed(taskError);
+  if (!task) return { error: "Fant ikke oppgaven. Den kan være slettet." };
+  const { count, error: countError } = await supabase.from("task_photos").select("id", { count: "exact", head: true }).eq("task_id", taskId).eq("user_id", user.id);
+  if (countError) return failed(countError);
+  if ((count ?? 0) >= MAX_PHOTOS_PER_TASK) return { error: `Du kan ha ${MAX_PHOTOS_PER_TASK} bilder på hver oppgave. Slett et av dem først.` };
+
+  const jpeg = await cleanJpeg(new Uint8Array(await file.arrayBuffer()));
+  if (!jpeg) return { error: "Bildet kunne ikke leses. Prøv et annet." };
+  const { error } = await storePhoto({ tripId: task.sidequests.trip_id, taskId, userId: user.id, jpeg });
+  if (error) return failed(error);
+  check(null);
+  return {};
+}
+/** RLS: egne bilder, og alle på turen for arrangører. */
+export async function deleteTaskPhoto(photoId: string): Promise<FormState> {
+  const { supabase, user, check } = await db("deleteTaskPhoto", { photoId });
+  const { data, error } = await supabase.from("task_photos").delete().eq("id", photoId).select("id");
+  if (error) {
+    log.error({ action: "deleteTaskPhoto", userId: user.id, photoId, err: error }, "Handlingen feilet");
+    return { error: friendlyDbError(error) };
+  }
+  if (!data.length) return { error: "Du kan ikke slette dette bildet." };
+  after(removeDeletedPhotos);
+  check(null);
+  return {};
 }

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { notifyDueHints, sendPushToTrip } from "@/lib/push";
 import { cleanUpStaleAccounts } from "@/lib/strava";
+import { removeDeletedPhotos } from "@/lib/photos";
 import { missingEnv, STRAVA_ENV } from "@/lib/env";
 import { km } from "@/lib/util";
 import { isActive, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
@@ -28,8 +29,9 @@ export async function GET(request: NextRequest) {
     log.error({ err: e }, "Opprydding i Strava-koblinger feilet");
     return 0;
   });
-  log.info({ hints, summaries, stravaRemoved, durationMs: Date.now() - startedAt }, "Daglig jobb ferdig");
-  return NextResponse.json({ hints, summaries, stravaRemoved });
+  const photosRemoved = await removeDeletedPhotos(); // bare det som ikke ble slettet med en gang
+  log.info({ hints, summaries, stravaRemoved, photosRemoved, durationMs: Date.now() - startedAt }, "Daglig jobb ferdig");
+  return NextResponse.json({ hints, summaries, stravaRemoved, photosRemoved });
 }
 
 async function weeklySummaries() {

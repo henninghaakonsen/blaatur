@@ -14,6 +14,12 @@ En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser 
 (f.eks. «løp 10 km på én tur» eller «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn
 (trigger på `workouts`, se `supabase/migrations/0003_sidequests.sql`). Har en sidequest treningsoppgaver, viser den også km-liste og økter.
 
+## Bilder på oppgaver
+Alle på turen kan legge bilder på oppgavene. Arrangøren kan kreve bilde, og da godkjennes oppgaven først når bildet er på plass (`0009_bilder.sql`).
+Nettleseren skalerer bildet ned til 1600 px. Serveren tegner det på nytt med [sharp](https://sharp.pixelplumbing.com), så posisjon og annen
+metadata forsvinner, og lagrer det i den private bøtta `task-photos` i Supabase Storage. Bøtta har ingen tilgangsregler: bildene kan bare
+hentes via `/api/bilder/[id]`, som sjekker at brukeren er med på turen. Filer til slettede bilder fjernes med en gang, eller av den daglige jobben.
+
 ## Budsjett og betaling
 Arrangørene legger inn hva turen koster per person, deler beløpet i betalinger med frist og krysser av når folk har betalt (`/tur/[id]/betaling`).
 Deltakerne ser delbetalingene, sin egen status og en Vipps-knapp, men ikke hva andre har betalt.
@@ -49,7 +55,8 @@ Lenken må gå til `vipps.no` eller `vippsmobilepay.com`. Tabeller og regler lig
    Migreringene: `0001_turer` (profiler, turer, roller, plan, pakkeliste, hint, varsler), `0002_trening` (økter og Strava),
    `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter), `0004_profiler_for_eksisterende_brukere` (bare data),
    `0005_minutter_og_ukemal` (minutter og ukemål), `0006_budsjett_og_betaling` (delbetalinger og Vipps),
-   `0007_totalbudsjett` (ett totalbeløp per person) og `0008_sidequest_datoer` (poeng regnes ut på nytt når datoene endres).
+   `0007_totalbudsjett` (ett totalbeløp per person), `0008_sidequest_datoer` (poeng regnes ut på nytt når datoene endres)
+   og `0009_bilder` (bilder på oppgaver, lager også den private bøtta i Storage).
    Regler: migreringene er idempotente (`if not exists`, `create or replace`, `drop … if exists` på policyer og triggere).
    **Når en migrering har kjørt i Supabase, endres den aldri.** Endringer kommer som nye filer (`0005_…`), og de er additive:
    ingen drop av tabeller, kolonner eller data. `npm run test:integration` kjører alle migreringene to ganger.
@@ -111,6 +118,7 @@ Se dem i Vercel → prosjektet → **Logs**. Slå på *Live* mens du tester: på
 | `"component":"db"` | Hver henting og endring av data: tabell (`target`), tid og, ved henting, antall rader. `as` er `user` eller `system` |
 | `"component":"strava"` | Tilkobling, hvert kall til Strava (status, tid, kvote), historikk og lagrede økter |
 | `"component":"strava-webhook"` | Hendelser fra Strava: mottatt, ignorert (og hvorfor), behandlet |
+| `"component":"photo"` | Bilder som ikke kunne leses, og sletting av bildefiler |
 | `"component":"cron"` | Den daglige jobben |
 | `"component":"push"`, `"auth"`, `"trip"`, `"payment"`, `"account"` | Varsler, innlogging, endringer på turen, betaling og kontosletting |
 | `"component":"server"` | Uventede feil. `digest` er feilkoden brukeren ser |

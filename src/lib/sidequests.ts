@@ -4,7 +4,7 @@ export type Sidequest = {
   id: string; trip_id: string; title: string; description: string | null; emoji: string;
   starts_on: string; ends_on: string | null; published: boolean; sort: number;
 };
-export type Task = { id: string; sidequest_id: string; title: string; description: string | null; points: number; rule: "manual" | "workout"; criteria: WorkoutCriteria; sort: number };
+export type Task = { id: string; sidequest_id: string; title: string; description: string | null; points: number; rule: "manual" | "workout"; criteria: WorkoutCriteria; sort: number; photo_required?: boolean };
 export type Completion = { task_id: string; user_id: string; source: "manual" | "workout"; periods: number };
 
 /**

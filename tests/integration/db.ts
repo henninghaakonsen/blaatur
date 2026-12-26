@@ -7,7 +7,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 
 const MIGRATIONS = join(__dirname, "../../supabase/migrations");
 
-// Det Supabase har fra før: roller, auth.users, auth.uid() og pgcrypto i skjemaet «extensions».
+// Det Supabase har fra før: roller, auth.users, auth.uid(), storage.buckets og pgcrypto i skjemaet «extensions».
 // I Supabase-imaget finnes alt dette allerede, og stubben gjør ingenting.
 const SUPABASE_STUB = `
 do $$ begin
@@ -23,6 +23,8 @@ do $$ begin
       $f$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
   end if;
 end $$;
+create schema if not exists storage;
+create table if not exists storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
 grant usage on schema auth, extensions, public to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
