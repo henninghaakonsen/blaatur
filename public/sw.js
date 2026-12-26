@@ -1,6 +1,19 @@
-// Service worker for Blåtur: push-varsler og klikk på varsler.
+// Service worker for Blåtur: push-varsler, klikk på varsler og oppstart fra hjemskjermen.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+// Åpnes appen fra hjemskjermen, vises en liten lagret side med en gang i stedet for hvit skjerm mens forsiden hentes.
+// Den går selv videre til /?apnet=1, som aldri fanges her, så det kan ikke gå i ring.
+// Siden er bare lagret i installert app på iPhone (se register-sw.tsx). Alt annet går rett til nettet.
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.mode !== "navigate" || request.method !== "GET" || request.referrer) return;
+  const url = new URL(request.url);
+  if (url.pathname !== "/" || url.search) return;
+  event.respondWith(
+    caches.match("/oppstart/start.html").catch(() => undefined).then((start) => start || fetch(request)),
+  );
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

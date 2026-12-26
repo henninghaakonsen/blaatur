@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Inter } from "next/font/google";
 import { Suspense } from "react";
 import { BackTracker } from "@/components/back-link";
 import { RegisterServiceWorker } from "@/components/register-sw";
+import { startupImages } from "@/lib/startup-images";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -11,7 +12,7 @@ const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: [
 export const metadata: Metadata = {
   title: "Blåtur",
   description: "Hemmelig tur, felles trening",
-  appleWebApp: { capable: true, title: "Blåtur", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Blåtur", statusBarStyle: "default", startupImage: startupImages },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
 };
 
