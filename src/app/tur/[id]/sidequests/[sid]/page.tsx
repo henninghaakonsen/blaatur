@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTripContext, requireUser } from "@/lib/trip";
+import { LinkContent, SubmitButton } from "@/components/pending";
 import { createAdminClient } from "@/lib/supabase/server";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { describeCriteria, repeatsWeekly, type SimpleWorkout } from "@/lib/task-rules";
@@ -70,9 +71,9 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
         {isOrganizer && (
           <div className="mt-3 flex flex-wrap gap-2">
             <form action={setSidequestPublished.bind(null, sid, !sq.published)}>
-              <button className={`chip ${sq.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{sq.published ? "👁️ Synlig for deltakerne" : "🔒 Skjult for deltakerne"}</button>
+              <SubmitButton className={`chip ${sq.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{sq.published ? "👁️ Synlig for deltakerne" : "🔒 Skjult for deltakerne"}</SubmitButton>
             </form>
-            <form action={deleteSidequest.bind(null, id, sid)}><button className="chip bg-red-50 text-red-600">Slett sidequest</button></form>
+            <form action={deleteSidequest.bind(null, id, sid)}><SubmitButton className="chip bg-red-50 text-red-600" pendingLabel="Sletter …">Slett sidequest</SubmitButton></form>
           </div>
         )}
         {isOrganizer && (
@@ -93,7 +94,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
 
       {weekly.length > 0 && (
         <WeeklyTasks tasks={weekly} completions={done ?? []} workouts={myWorkouts ?? []} userId={user.id} from={sq.starts_on} to={until} today={today}
-          action={(t) => isOrganizer && <form action={deleteTask.bind(null, t.id)}><button className="btn-icon -mr-2 -mt-2" aria-label={`Slett ${t.title}`}>✕</button></form>} />
+          action={(t) => isOrganizer && <form action={deleteTask.bind(null, t.id)}><SubmitButton icon className="btn-icon -mr-2 -mt-2" aria-label={`Slett ${t.title}`} pendingLabel="Sletter …">✕</SubmitButton></form>} />
       )}
 
       {(once.length > 0 || !weekly.length || isOrganizer) && <section className="card">
@@ -106,7 +107,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
             return (
               <li key={t.id} className="flex items-start gap-3 py-3.5">
                 {t.rule === "manual" ? (
-                  <form action={toggleTask.bind(null, t.id, !!mine)}><button className={box} aria-label={mine ? "Angre" : "Kryss av"}>{mine ? "✓" : ""}</button></form>
+                  <form action={toggleTask.bind(null, t.id, !!mine)}><SubmitButton icon className={box} aria-label={mine ? "Angre" : "Kryss av"}>{mine ? "✓" : ""}</SubmitButton></form>
                 ) : (
                   <span className={box}>{mine ? "✓" : "⚡"}</span>
                 )}
@@ -122,7 +123,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                   )}
                 </div>
                 <span className="pt-1 text-sm font-semibold text-slate-600">{t.points} p</span>
-                {isOrganizer && <form action={deleteTask.bind(null, t.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>}
+                {isOrganizer && <form action={deleteTask.bind(null, t.id)}><SubmitButton icon className="btn-icon" aria-label="Slett" pendingLabel="Sletter …">✕</SubmitButton></form>}
               </li>
             );
           })}
@@ -156,7 +157,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
               </div>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="repeat" className="mt-1" /> <span>Poeng for hver uke målet nås <span className="block text-xs text-slate-600">Gjelder når perioden er «Innenfor én uke». Ukene går fra mandag til søndag.</span></span></label>
               </div>
-              <button className="btn">Legg til oppgave</button>
+              <SubmitButton className="btn" pendingLabel="Legger til …">Legg til oppgave</SubmitButton>
             </form>
           </details>
         )}
@@ -222,12 +223,12 @@ async function Distance({ sq, memberIds, period, metric, until }: { sq: Sideques
           </div>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
             <div className="flex rounded-full bg-fjord-50 p-1">
-              <Link replace href={href(period, "km")} className={seg(metric === "km")}>Km</Link>
-              <Link replace href={href(period, "minutter")} className={seg(metric === "minutter")}>Minutter</Link>
+              <Link replace href={href(period, "km")} className={seg(metric === "km")}><LinkContent>Km</LinkContent></Link>
+              <Link replace href={href(period, "minutter")} className={seg(metric === "minutter")}><LinkContent>Minutter</LinkContent></Link>
             </div>
             <div className="flex rounded-full bg-fjord-50 p-1">
-              <Link replace href={href("totalt", metric)} className={seg(period === "totalt")}>Totalt</Link>
-              <Link replace href={href("uke", metric)} className={seg(period === "uke")}>Uka</Link>
+              <Link replace href={href("totalt", metric)} className={seg(period === "totalt")}><LinkContent>Totalt</LinkContent></Link>
+              <Link replace href={href("uke", metric)} className={seg(period === "uke")}><LinkContent>Uka</LinkContent></Link>
             </div>
           </div>
         </div>
@@ -272,7 +273,7 @@ async function Distance({ sq, memberIds, period, metric, until }: { sq: Sideques
             <div><label className="label">Tid (min)</label><input name="minutes" type="number" min="0" className="input" placeholder="0" /></div>
           </div>
           <input name="name" placeholder="Beskrivelse (valgfritt)" className="input" />
-          <button className="btn">Lagre økt</button>
+          <SubmitButton className="btn">Lagre økt</SubmitButton>
         </form>
       </details>
 
@@ -299,7 +300,7 @@ async function Distance({ sq, memberIds, period, metric, until }: { sq: Sideques
                 {w.strava_id && <div className="mt-1"><ViewOnStrava id={w.strava_id} /></div>}
               </div>
               {w.user_id === user.id && (
-                <form action={deleteWorkout.bind(null, w.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
+                <form action={deleteWorkout.bind(null, w.id)}><SubmitButton icon className="btn-icon" aria-label="Slett" pendingLabel="Sletter …">✕</SubmitButton></form>
               )}
             </li>
           ))}

@@ -29,6 +29,7 @@ html { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--color-fjord-600); outline-offset: 2px; box-shadow: 0 0 0 5px #fff; border-radius: 0.75rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 button:not(:disabled) { cursor: pointer; }
+button[aria-busy="true"] { cursor: progress; opacity: 0.75; }
 input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--color-fjord-600); flex-shrink: 0; }
 body {
   @apply bg-white font-sans text-ink;
@@ -40,6 +41,7 @@ body {
   .card:last-child { @apply border-b-0; }
   .card-link { @apply transition hover:text-fjord-700; }
   .panel { @apply overflow-hidden rounded-2xl bg-white ring-1 ring-fjord-100; }
+  .spinner { @apply inline-block h-[1.1em] w-[1.1em] shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent; }
   .skeleton { @apply animate-pulse rounded-2xl bg-fjord-50; }
   .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-fjord-600 px-4 py-3 font-semibold text-white transition hover:bg-fjord-700 active:scale-[0.98] disabled:opacity-50; }
   .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-fjord-50 px-3.5 py-2 text-sm font-semibold text-fjord-700 transition hover:bg-fjord-100; }

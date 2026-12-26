@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getTripContext, requireUser } from "@/lib/trip";
+import { SubmitButton } from "@/components/pending";
 import { summarizeTasks } from "@/lib/weekly-progress";
 import { usesWorkouts, type Completion, type Sidequest, type Task } from "@/lib/sidequests";
 import { Chevron, Empty, PageTitle, ProgressRing } from "@/components/ui";
@@ -64,7 +65,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
             </div>
             <p className="text-xs text-slate-600">Oppgavene legger du til etterpå. Velger du at en oppgave løses fra treningsøkter, får sidequesten også km-liste og økter.</p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked /> Synlig for deltakerne</label>
-            <button className="btn">Opprett</button>
+            <SubmitButton className="btn" pendingLabel="Oppretter …">Opprett</SubmitButton>
           </form>
         </details>
       )}

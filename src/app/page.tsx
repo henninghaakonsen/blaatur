@@ -6,6 +6,7 @@ import { ProfileLink, type HeaderProfile } from "@/components/profile-link";
 import { GoogleLogin } from "@/components/google-login";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
+import { SubmitButton } from "@/components/pending";
 import { joinTrip } from "./actions";
 import { CreateTripForm } from "@/components/create-trip-form";
 import { daysUntil, fmtDate, safeNext } from "@/lib/util";
@@ -110,7 +111,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <h2 className="h2 mb-3">Bli med på en tur</h2>
         <form action={joinTrip} className="flex gap-2">
           <input name="code" required placeholder="Invitasjonskode" className="input" />
-          <button className="btn shrink-0 whitespace-nowrap">Bli med</button>
+          <SubmitButton className="btn shrink-0 whitespace-nowrap" pendingLabel="Melder deg på …">Bli med</SubmitButton>
         </form>
       </section>
 

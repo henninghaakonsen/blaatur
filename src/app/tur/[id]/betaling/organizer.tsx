@@ -73,7 +73,7 @@ function InstallmentCard({ installment: i, people, paid, today }: { installment:
           </ActionForm>
           {paid.size > 0
             ? <p className="muted">Noen har betalt, så beløpet er låst og delbetalingen kan ikke slettes. Mangler det penger, lager du en ny delbetaling for resten.</p>
-            : <ActionForm action={deleteInstallment.bind(null, i.id)} submitLabel="Slett delbetalingen">{null}</ActionForm>}
+            : <ActionForm action={deleteInstallment.bind(null, i.id)} submitLabel="Slett delbetalingen" pendingLabel="Sletter …">{null}</ActionForm>}
         </div>
       </details>
     </details>

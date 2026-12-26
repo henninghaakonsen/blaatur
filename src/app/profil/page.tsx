@@ -8,6 +8,8 @@ import { createAdminClient, getSessionUser, getUser } from "@/lib/supabase/serve
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
 import { BackLink } from "@/components/back-link";
+import { PostForm, SubmitButton } from "@/components/pending";
+import { StravaConnect } from "@/components/strava-connect";
 import { PageTitle, TopBar } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
@@ -90,7 +92,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
         <h2 className="h2 mb-3">Navn</h2>
         <form action={saveName} className="flex gap-2">
           <input name="display_name" defaultValue={profile?.display_name ?? ""} className="input" />
-          <button className="btn">Lagre</button>
+          <SubmitButton className="btn">Lagre</SubmitButton>
         </form>
       </section>
 
@@ -107,25 +109,22 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
               {profile?.share_strava ? (
                 <form action={setShareStrava.bind(null, false)} className="flex items-center justify-between gap-3">
                   <span className="text-sm">✅ Du deler Strava-øktene dine med de som er med på samme tur.</span>
-                  <button className="btn-ghost whitespace-nowrap">Slutt å dele</button>
+                  <SubmitButton className="btn-ghost whitespace-nowrap">Slutt å dele</SubmitButton>
                 </form>
               ) : (
                 <form action={setShareStrava.bind(null, true)} className="flex flex-col gap-2">
                   <span className="text-sm">Strava-øktene dine vises foreløpig bare for deg. Vil du at gjengen på turene dine skal se dem i feeden og topplisten?</span>
-                  <button className="btn">Del Strava-øktene mine med gjengen</button>
+                  <SubmitButton className="btn">Del Strava-øktene mine med gjengen</SubmitButton>
                 </form>
               )}
             </div>
-            <form action="/api/strava/disconnect" method="post"><button className="btn-ghost">Koble fra Strava</button><p className="muted mt-1 text-sm">Øktene fra Strava slettes da fra Blåtur.</p></form>
+            <PostForm action="/api/strava/disconnect" buttonClassName="btn-ghost" label="Koble fra Strava" pendingLabel="Kobler fra …"
+              after={<p className="muted mt-1 text-sm">Øktene fra Strava slettes da fra Blåtur.</p>} />
           </>
         ) : (
           <>
             <p>Koble til Strava, så løser øktene dine treningsoppgavene i sidequestene automatisk.</p>
-            <a href="/api/strava/connect" aria-label="Connect with Strava" className="self-start">
-              {/* Offisiell knapp fra Strava (developers.strava.com/guidelines), 48 px høy, ikke endret. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" height={48} className="h-12 w-auto" />
-            </a>
+            <StravaConnect />
             <p className="muted">Du kan også registrere økter manuelt i en sidequest med treningsoppgaver.</p>
           </>
         )}
@@ -156,7 +155,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
               <label className="label" htmlFor="confirm">Skriv {DELETE_CONFIRM_WORD} for å bekrefte</label>
               <input id="confirm" name="confirm" required autoComplete="off" className="input" />
               {sp.slett === "bekreft" && <p role="alert" className="font-medium text-red-700">Skriv {DELETE_CONFIRM_WORD} i feltet for å slette kontoen.</p>}
-              <button className="btn bg-red-600 hover:bg-red-700">Slett kontoen og alle dataene mine</button>
+              <SubmitButton className="btn bg-red-600 hover:bg-red-700" pendingLabel="Sletter kontoen …">Slett kontoen og alle dataene mine</SubmitButton>
             </form>
           )}
         </div>
