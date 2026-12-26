@@ -28,6 +28,58 @@ export function Mountains({ className = "" }: { className?: string }) {
   );
 }
 
+/** Sidens overskrift. Én per side, rett under topplinjen. */
+export function PageTitle({ title, sub, action }: { title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="h1 break-words">{title}</h1>
+        {sub && <p className="muted mt-1">{sub}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Topplinjen på alle sider: tilbake til venstre, snarveier til høyre. */
+export function TopBar({ back, children, maxWidth = "max-w-2xl", sticky = true }: { back: React.ReactNode; children?: React.ReactNode; maxWidth?: string; sticky?: boolean }) {
+  return (
+    <header className={`bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur ${sticky ? "sticky top-0 z-20" : ""}`}>
+      <div className={`mx-auto flex min-h-16 items-center justify-between gap-3 px-5 ${maxWidth}`}>{back}<div className="flex shrink-0 items-center gap-2">{children}</div></div>
+    </header>
+  );
+}
+export const BACK_LINK = "-ml-2 inline-flex min-h-11 min-w-0 items-center gap-1.5 px-2 font-semibold text-ink hover:text-fjord-700";
+
+export function Chevron({ direction = "right", className = "" }: { direction?: "left" | "right"; className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d={direction === "left" ? "m15 5-7 7 7 7" : "m9 5 7 7-7 7"} />
+    </svg>
+  );
+}
+
+const RING = { size: 48, radius: 21 };
+/** Sidequest med framdrift som ring rundt ikonet. Pynt: tallene står alltid i teksten ved siden av. */
+export function ProgressRing({ value, max, children }: { value: number; max: number; children: React.ReactNode }) {
+  const length = 2 * Math.PI * RING.radius;
+  const share = max > 0 ? Math.min(1, value / max) : 0;
+  const center = RING.size / 2;
+  return (
+    <span aria-hidden className="relative grid h-12 w-12 shrink-0 place-items-center text-xl">
+      <svg viewBox={`0 0 ${RING.size} ${RING.size}`} className="absolute inset-0 -rotate-90" fill="none" strokeWidth={4} strokeLinecap="round">
+        <circle cx={center} cy={center} r={RING.radius} className="stroke-fjord-100" />
+        {share > 0 && <circle cx={center} cy={center} r={RING.radius} className="stroke-fjord-600" strokeDasharray={`${length * share} ${length}`} />}
+      </svg>
+      {children}
+    </span>
+  );
+}
+
+export const SEGMENTS = "flex rounded-xl bg-fjord-100 p-1";
+export const segment = (active: boolean) =>
+  `grid min-h-11 flex-1 place-items-center rounded-lg text-[15px] font-semibold ${active ? "bg-white text-ink shadow-sm" : "text-slate-600"}`;
+
 export function SectionTitle({ title, action, sub }: { title: string; action?: React.ReactNode; sub?: string }) {
   return (
     <div className="mb-3 flex items-start justify-between gap-3">

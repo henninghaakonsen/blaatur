@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Avatar, Empty, Mountains, SectionTitle, SPORT_EMOJI } from "@/components/ui";
+import { Avatar, BACK_LINK, Chevron, Empty, Mountains, PageTitle, ProgressRing, SectionTitle, SEGMENTS, segment, SPORT_EMOJI, TopBar } from "@/components/ui";
 import { PoweredByStrava } from "@/components/strava";
 import { criteriaMet, criteriaPeriods, describeCriteria, repeatsWeekly, type WorkoutCriteria } from "@/lib/task-rules";
 import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { initialState, ME, type DemoNotification, type DemoPlanItem, type DemoSidequest, type DemoState, type DemoTask, type DemoWorkout, type Role } from "./data";
 import { directionsUrl, embedMapUrl, KINDS, parseCoords, revealLabel, REVEAL_OPTIONS } from "@/lib/plan";
 import { osloToUtc } from "@/lib/util";
+import { Countdown as TripCountdown, JourneyTimeline } from "@/components/journey";
+import { buildJourney } from "@/lib/journey";
+import { osloToday } from "@/lib/payments";
 import Link from "next/link";
 
 const KEY = "blatur-demo-v4";
@@ -50,11 +53,11 @@ export function DemoApp() {
   const switchRole = (r: Role) => { update((d) => ({ ...d, role: r })); if (r === "participant" && (tab === "plan" || tab === "hint")) go("oversikt"); if (r === "organizer" && tab === "program") go("plan"); };
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: "oversikt", label: "Oversikt", icon: "🏠" },
+    { id: "oversikt", label: "Reisen", icon: "🧭" },
     ...(!isOrg ? [{ id: "program" as Tab, label: "Program", icon: "📍" }] : []),
     { id: "sidequests", label: "Sidequests", icon: "🚩" },
-    { id: "pakkeliste", label: "Pakkeliste", icon: "🎒" },
-    ...(isOrg ? [{ id: "plan" as Tab, label: "Plan", icon: "🗺️" }, { id: "hint" as Tab, label: "Hint", icon: "💡" }] : []),
+    ...(isOrg ? [{ id: "plan" as Tab, label: "Plan", icon: "🗺️" }] : []),
+    { id: "pakkeliste", label: "Pakking", icon: "🎒" },
     { id: "gjengen", label: "Gjengen", icon: "👥" },
   ];
 
@@ -73,31 +76,33 @@ export function DemoApp() {
         <button onClick={() => { localStorage.removeItem(KEY); setS(initialState()); go("oversikt"); }} className="min-h-11 rounded-full bg-white/70 px-3">Nullstill</button>
       </aside>
 
-      <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 via-fjord-900 to-fjord-700 pb-12 pt-5 text-white">
-        <Mountains className="absolute inset-x-0 bottom-0 h-20 w-full text-fjord-950" />
-        <div className="absolute right-6 top-24 h-12 w-12 rounded-full bg-sun-400 opacity-90" aria-hidden />
-        <div className="relative mx-auto max-w-2xl px-4">
-          <div className="flex items-center justify-between">
-            <button onClick={() => { setBell(true); update((d) => ({ ...d, seen: { ...d.seen, [me]: feedOf(d, me).map((n) => n.id) } })); }}
-              className="relative grid h-11 w-11 place-items-center rounded-full bg-white/10 text-lg backdrop-blur" aria-label={unread ? `Varsler, ${unread} nye` : "Varsler"}>
-              🔔{unread > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun-400 px-1 text-[11px] font-bold text-fjord-950">{unread}</span>}
+      <TopBar sticky={false} back={isOrg
+        ? <button onClick={() => setTripEdit(true)} aria-label={`${s.trip.name}, rediger turen og destinasjonen`} className={BACK_LINK}><span className="truncate">{s.trip.name}</span> <span aria-hidden className="text-sm">✏️</span></button>
+        : <span className={BACK_LINK}><span className="truncate">{s.trip.name}</span></span>}>
+        <div role="group" aria-label="Se appen som" className="flex rounded-full bg-fjord-50 p-0.5 text-sm font-semibold">
+          {(["participant", "organizer"] as Role[]).map((r) => (
+            <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r}
+              className={`min-h-11 rounded-full px-3 transition ${role === r ? (r === "organizer" ? "bg-sun-400 text-fjord-950" : "bg-white text-ink shadow-sm") : "text-slate-600"}`}>
+              {r === "organizer" ? "Arrangør" : "Deltaker"}
             </button>
-            <div role="group" aria-label="Se appen som" className="flex rounded-full bg-white/10 p-1 text-sm font-semibold backdrop-blur">
-              {(["participant", "organizer"] as Role[]).map((r) => (
-                <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r}
-                  className={`min-h-11 rounded-full px-3.5 transition ${role === r ? (r === "organizer" ? "bg-sun-400 text-fjord-950" : "bg-white text-fjord-900") : "text-fjord-100"}`}>
-                  {r === "organizer" ? "🔑 Arrangør" : "Deltaker"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <h1 className="mt-5 font-display text-4xl font-bold tracking-tight">{s.trip.name}{isOrg && <button onClick={() => setTripEdit(true)} className="ml-1 inline-grid h-11 w-11 place-items-center rounded-full align-middle text-base" aria-label="Rediger turen og destinasjonen">✏️</button>}</h1>
-          <p className="mt-1 text-fjord-200">{fmtDate(s.trip.starts_on, { day: "numeric", month: "long" })} – {fmtDate(s.trip.ends_on)}</p>
+          ))}
         </div>
-      </header>
+        <button onClick={() => { setBell(true); update((d) => ({ ...d, seen: { ...d.seen, [me]: feedOf(d, me).map((n) => n.id) } })); }}
+          className="relative grid h-11 w-11 place-items-center rounded-full bg-fjord-50 text-lg" aria-label={unread ? `Varsler, ${unread} nye` : "Varsler"}>
+          🔔{unread > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun-400 px-1 text-[11px] font-bold text-fjord-950">{unread}</span>}
+        </button>
+      </TopBar>
 
-      <main className="relative mx-auto -mt-6 flex max-w-2xl flex-col gap-4 px-4">
-        {tab === "oversikt" && <Overview s={s} update={update} setToast={setToast} isOrg={isOrg} me={me} openSq={(id) => { setTab("sidequests"); setOpenSq(id); }} goHint={() => go("hint")} openPlace={setPlace} />}
+      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-5 pt-3">
+        {(tab === "plan" || tab === "hint") && isOrg && (
+          <>
+            <PageTitle title="Plan" sub="Bare arrangørene ser hele planen." />
+            <div role="group" aria-label="Plan eller hint" className={SEGMENTS}>
+              {(["plan", "hint"] as const).map((t) => <button key={t} onClick={() => go(t)} aria-pressed={tab === t} className={segment(tab === t)}>{t === "plan" ? "Program" : "Hint"}</button>)}
+            </div>
+          </>
+        )}
+        {tab === "oversikt" && <Overview s={s} update={update} setToast={setToast} isOrg={isOrg} me={me} openSq={(id) => { setTab("sidequests"); setOpenSq(id); }} go={go} openPlace={setPlace} />}
         {tab === "program" && !isOrg && <Program s={s} openPlace={setPlace} />}
         {tab === "sidequests" && !openSq && <SidequestList s={s} isOrg={isOrg} me={me} open={setOpenSq} update={update} />}
         {tab === "sidequests" && openSq && (
@@ -130,14 +135,17 @@ export function DemoApp() {
 
       <nav aria-label="Hovedmeny" className="fixed inset-x-0 bottom-0 z-20 border-t border-fjord-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
         <ul className="mx-auto flex max-w-2xl">
-          {tabs.map((t) => (
+          {tabs.map((t) => {
+            const active = tab === t.id || (t.id === "plan" && tab === "hint");
+            return (
             <li key={t.id} className="flex-1">
-              <button onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex min-h-14 w-full flex-col items-center gap-0.5 px-0.5 pb-2 pt-2 text-[11px] font-semibold leading-tight ${tab === t.id ? "text-fjord-700" : "text-slate-600"}`}>
-                <span aria-hidden className={`grid h-7 w-11 place-items-center rounded-full text-base ${tab === t.id ? "bg-fjord-100" : "grayscale"}`}>{t.icon}</span>
+              <button onClick={() => go(t.id)} aria-current={active ? "page" : undefined} className={`flex min-h-14 w-full flex-col items-center gap-0.5 px-0.5 pb-2 pt-2 text-[11px] font-semibold leading-tight ${active ? "text-fjord-700" : "text-slate-600"}`}>
+                <span aria-hidden className={`grid h-7 w-11 place-items-center rounded-full text-base ${active ? "bg-fjord-100" : "grayscale"}`}>{t.icon}</span>
                 {t.label}
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </nav>
     </div>
@@ -232,9 +240,6 @@ function taskPoints(s: DemoState, t: DemoTask, userId: string, sq: DemoSidequest
   if (t.rule === "workout" && repeatsWeekly(t.criteria)) return criteriaPeriods(t.criteria, s.workouts.filter((w) => w.userId === userId), sq.starts_on, sq.ends_on) * t.points;
   return taskDone(s, t, userId, sq) ? t.points : 0;
 }
-function taskMax(t: DemoTask, sq: DemoSidequest) {
-  return t.rule === "recurring" && t.recurring ? periodsSoFar(sq, t.recurring.per, new Date()).length * t.points : t.points;
-}
 function pointsBoard(s: DemoState, sq: DemoSidequest) {
   const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
   return s.people.map((p) => ({
@@ -274,78 +279,49 @@ const monday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay(
 const nameOf = (s: DemoState, id: string) => s.people.find((p) => p.id === id)?.name ?? "?";
 
 // ---------- sider ----------
-function Overview({ s, update, setToast, isOrg, me, openSq, goHint, openPlace }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void; setToast: (t: string) => void; isOrg: boolean; me: string; openSq: (id: string) => void; goHint: () => void; openPlace: (id: string) => void }) {
-  const nowD = nowOf(s);
-  const d = daysTo(s.trip.starts_on, nowD);
-  const now = nowD.toISOString();
-  const next = d <= 1 ? nextItem(s, isOrg, nowD) : undefined;
-  const onTrip = d <= 0 && daysTo(s.trip.ends_on, nowD) >= 0;
-  const revealed = nowD.getTime() >= new Date(s.destination.revealAt).getTime();
-  const hints = s.hints.filter((h) => h.publish_at <= now).sort((a, b) => b.publish_at.localeCompare(a.publish_at));
-  const scheduled = s.hints.filter((h) => h.publish_at > now).length;
-  const sqs = s.sidequests.filter((x) => isOrg || x.published);
+function Overview({ s, update, setToast, isOrg, me, openSq, go, openPlace }: { s: DemoState; update: (f: (d: DemoState) => DemoState) => void; setToast: (t: string) => void; isOrg: boolean; me: string; openSq: (id: string) => void; go: (t: Tab) => void; openPlace: (id: string) => void }) {
+  const now = nowOf(s);
+  const next = daysTo(s.trip.starts_on, now) <= 1 ? nextItem(s, isOrg, now) : undefined;
+  const revealed = now.getTime() >= new Date(s.destination.revealAt).getTime();
+  // Deltakere får aldri se at et hint er planlagt.
+  const journey = buildJourney({ now, trip: s.trip, hints: s.hints.filter((h) => isOrg || new Date(h.publish_at) <= now) });
   return (
     <>
-      <section className="card overflow-hidden p-0">
-        <div className="flex items-stretch">
-          <div className="flex-1 p-5">
-            {onTrip ? (
-              <><p className="eyebrow text-fjord-700">Dag {1 - d} av turen</p><p className="mt-1 font-display text-4xl font-bold">Turen er i gang! 🎉</p></>
-            ) : (
-              <><p className="eyebrow text-fjord-700">Avreise om</p>
-              <p className="mt-1 font-display text-6xl font-bold leading-none tracking-tight">{d}<span className="ml-2 text-2xl font-semibold text-slate-600">{d === 1 ? "dag" : "dager"}</span></p></>
-            )}
-            <p className="muted mt-2">{isOrg ? `Planen har ${s.plan.length} punkter. ${scheduled} hint ligger klare.` : revealed ? `Vi skal til ${s.destination.name}!` : "Hvor dere skal? Det får du ikke vite ennå."}</p>
-          </div>
-          {!isOrg && !revealed && (
-            <a href="#gjett" className="grid w-28 place-items-center bg-gradient-to-b from-sun-300 to-sun-400 p-3 text-center">
-              <div><p className="text-3xl">🤔</p><p className="mt-1 text-xs font-semibold leading-tight text-fjord-950">Hvor? Gjett under!</p></div>
-            </a>
-          )}
-        </div>
-      </section>
-
+      <TripCountdown today={osloToday(now)} trip={s.trip} />
       {revealed && <RevealCard s={s} />}
-      {next && <NextCard item={next} now={nowD} open={() => openPlace(next.id)} />}
-      {!revealed && !isOrg && <GuessCard s={s} me={me} update={update} setToast={setToast} now={nowD} />}
-      {isOrg && <DestinationAdmin s={s} update={update} setToast={setToast} now={nowD} />}
-
-      <section className="card">
-        <SectionTitle title="Hint" sub={isOrg ? undefined : "Arrangørene slipper litt etter litt"} action={isOrg && <button onClick={goHint} className="btn-ghost">Administrer</button>} />
-        <ul className="flex flex-col gap-3">
-          {hints.map((h, i) => (
-            <li key={h.id} className={`relative rounded-2xl p-4 pl-12 ${i === 0 ? "bg-gradient-to-br from-sun-300/60 to-sun-300/20" : "bg-fjord-50"}`}>
-              <span className="absolute left-4 top-4 text-xl">{i === 0 ? "✨" : "🔍"}</span>
-              <p className="whitespace-pre-wrap font-medium">{h.body}</p>
-              <p className="muted mt-1 text-xs">{fmtDate(h.publish_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
-            </li>
-          ))}
-          {!hints.length && <Empty icon="🔍">Ingen hint ennå.</Empty>}
-        </ul>
-      </section>
-
-      <div>
-        <p className="eyebrow mb-2 px-1 text-fjord-700">Sidequests</p>
-        <div className="flex flex-col gap-3">
-          {sqs.map((sq) => {
-            const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
-            const done = tasks.filter((t) => taskDone(s, t, me, sq));
-            const pts = tasks.reduce((a, t) => a + taskPoints(s, t, me, sq), 0);
-            const max = tasks.reduce((a, t) => a + taskMax(t, sq), 0);
-            return (
-              <button key={sq.id} onClick={() => openSq(sq.id)} className="card card-link flex items-center gap-4 text-left">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-fjord-50 text-2xl">{sq.emoji}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-lg font-bold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</p>
-                  <p className="muted">{done.length} av {tasks.length} oppgaver · {pts} av {max} poeng</p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fjord-50"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${max ? (pts / max) * 100 : 0}%` }} /></div>
-                </div>
-                <span className="text-xl text-slate-300">›</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <JourneyTimeline
+        journey={journey}
+        destination={revealed || isOrg ? s.destination.name : undefined}
+        packCount={s.packing.filter((p) => isOrg || p.revealed).length}
+        action={(stop) => {
+          if (stop.kind === "pack") return <button onClick={() => go("pakkeliste")} className="btn-ghost">Se listen</button>;
+          if (stop.kind === "departure") return <button onClick={() => go(isOrg ? "plan" : "program")} className="btn-ghost">{isOrg ? "Se planen" : "Program"}</button>;
+          if (stop.kind === "hint" && stop.planned) return <button onClick={() => go("hint")} className="btn-ghost">Endre</button>;
+          return null;
+        }}
+        now={
+          <>
+            {next && <NextCard item={next} now={now} open={() => openPlace(next.id)} />}
+            {s.sidequests.filter((x) => isOrg || x.published).map((sq) => {
+              const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
+              const done = tasks.filter((t) => taskDone(s, t, me, sq)).length;
+              return (
+                <button key={sq.id} onClick={() => openSq(sq.id)} className="panel card-link flex items-center gap-3 px-4 py-3 text-left">
+                  <ProgressRing value={done} max={tasks.length}>{sq.emoji}</ProgressRing>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{sq.title}{!sq.published && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</span>
+                    <span className="muted block">{done} av {tasks.length} oppgaver</span>
+                  </span>
+                  <Chevron className="text-slate-600" />
+                </button>
+              );
+            })}
+            {!revealed && !isOrg && <a href="#gjett" className="panel card-link flex min-h-14 items-center gap-3 px-4 font-semibold"><span className="flex-1">Gjett hvor vi skal</span><Chevron className="text-slate-600" /></a>}
+          </>
+        }
+      />
+      {!revealed && !isOrg && <GuessCard s={s} me={me} update={update} setToast={setToast} now={now} />}
+      {isOrg && <DestinationAdmin s={s} update={update} setToast={setToast} now={now} />}
     </>
   );
 }
@@ -354,7 +330,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
   const [form, setForm] = useState(false);
   return (
     <>
-      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser man av selv, andre løses automatisk av treningsøkter.</p>
+      <PageTitle title="Sidequests" sub="Utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser du av selv, andre løses av treningsøkter." />
       {s.sidequests.filter((x) => isOrg || x.published).map((sq) => {
         const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
         const done = tasks.filter((t) => taskDone(s, t, me, sq)).length;
@@ -362,7 +338,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
         return (
           <button key={sq.id} onClick={() => open(sq.id)} className="card card-link text-left">
             <div className="flex items-center gap-4">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
+              <ProgressRing value={done} max={tasks.length}>{sq.emoji}</ProgressRing>
               <div className="flex-1">
                 <p className="font-display text-xl font-bold">{sq.title}</p>
                 <p className="muted">{sq.description}</p>
@@ -432,12 +408,12 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
 
   return (
     <>
-      <button onClick={back} className="min-h-11 self-start rounded-full bg-white px-4 text-sm font-semibold text-fjord-700 shadow-sm ring-1 ring-fjord-100">‹ Alle sidequests</button>
+      <button onClick={back} className="-mb-4 -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-fjord-700"><Chevron direction="left" /> Alle sidequests</button>
       <section className="card">
         <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
+          <ProgressRing value={tasks.filter((t) => taskDone(s, t, me, sq)).length} max={tasks.length}>{sq.emoji}</ProgressRing>
           <div className="flex-1">
-            <h2 className="font-display text-2xl font-bold">{sq.title}</h2>
+            <h1 className="h1">{sq.title}</h1>
             <p className="muted">{sq.description}</p>
           </div>
         </div>
@@ -589,7 +565,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
                   <Avatar name={r.p.name} size={30} />
                   <div className="flex-1">
                     <div className="flex justify-between text-sm"><span className="font-medium">{r.p.name}</span><span className="font-display font-bold">{metric === "km" ? `${km(r.m)} km` : duration(r.sec)}</span></div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fjord-100/70"><div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(val(r) / kmMax) * 100}%` }} /></div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fjord-100/70"><div className="h-full rounded-full bg-fjord-600" style={{ width: `${(val(r) / kmMax) * 100}%` }} /></div>
                     <p className="mt-0.5 text-xs text-slate-600">{r.n} økter · {metric === "km" ? duration(r.sec) : `${km(r.m)} km`}</p>
                   </div>
                 </li>
@@ -710,7 +686,7 @@ function AwardForm({ s, sq, task, update }: { s: DemoState; sq: DemoSidequest; t
     <div className="grid gap-3">
       <p className="rounded-2xl bg-sun-300/40 p-3 text-sm"><b>«{task.title}»</b><br />🏆 {prize}</p>
       <p className="muted">Velg hvem som får premien. Vinneren kan dele ut straffeshotsene sine under «Gjengen».</p>
-      <ul className="divide-y divide-fjord-50">
+      <ul className="divide-y divide-fjord-100">
         {board.map(({ p, pts }) => {
           const a = awarded.find((x) => x.userId === p.id);
           return (
@@ -819,13 +795,11 @@ function Packing({ s, isOrg, update }: { s: DemoState; isOrg: boolean; update: (
   const editing = s.packing.find((p) => p.id === edit);
   return (
     <>
-      <p className={`rounded-2xl px-4 py-3 text-sm ${isOrg ? "bg-[#fff1c7] text-fjord-950" : "bg-white text-slate-700 shadow-sm ring-1 ring-fjord-100"}`}>
-        {isOrg ? "👁️ Trykk på merket for å avsløre eller skjule. Trykk på ✏️ for å endre eller slette." : "Dette har arrangørene avslørt så langt. Det kan komme mer! 👀"}
-      </p>
+      <PageTitle title="Pakkeliste" sub={isOrg ? "Trykk på merket for å vise eller skjule. Trykk på ✏️ for å endre eller slette." : "Dette har arrangørene avslørt så langt. Det kan komme mer!"} />
       {cats.map((c) => (
         <section key={c} className="card">
           <h2 className="h2">{c}</h2>
-          <ul className="mt-2 divide-y divide-fjord-50">
+          <ul className="mt-2 divide-y divide-fjord-100">
             {items.filter((i) => i.category === c).map((it) => (
               <li key={it.id} className="flex items-center gap-2 py-2.5">
                 <span className="h-5 w-5 shrink-0 rounded-md ring-2 ring-fjord-200" />
@@ -907,7 +881,7 @@ function GuessCard({ s, me, update, setToast, now }: { s: DemoState; me: string;
   const mine = s.guesses.filter((g) => g.userId === me).sort((a, b) => b.at.localeCompare(a.at));
   const others = new Set(s.guesses.filter((g) => g.userId !== me).map((g) => g.userId)).size;
   return (
-    <section id="gjett" className="card overflow-hidden p-0">
+    <section id="gjett" className="panel">
       <div className="bg-gradient-to-br from-fjord-700 to-fjord-950 p-5 text-white">
         <p className="eyebrow text-sun-300">Gjett destinasjonen</p>
         <p className="mt-1 font-display text-2xl font-bold">Hvor tror du vi skal?</p>
@@ -943,7 +917,7 @@ function RevealCard({ s }: { s: DemoState }) {
   const latest = latestGuesses(s);
   const winners = s.people.filter((p) => { const g = latest.get(p.id); return g && isHit(s, g); });
   return (
-    <section className="card overflow-hidden p-0">
+    <section className="panel">
       <div className="relative overflow-hidden bg-gradient-to-br from-sun-300 via-sun-400 to-amber-500 p-6 text-fjord-950">
         <Mountains className="absolute inset-x-0 bottom-0 h-16 w-full text-fjord-900/30" />
         <p className="eyebrow relative">🎉 Avsløringen</p>
@@ -987,7 +961,7 @@ function DestinationAdmin({ s, update, setToast, now }: { s: DemoState; update: 
         </div>
       )}
       <p className="label">Gjetninger ({latest.size} av {s.people.filter((p) => p.role === "participant").length})</p>
-      <ul className="flex flex-col divide-y divide-fjord-50">
+      <ul className="flex flex-col divide-y divide-fjord-100">
         {s.people.filter((p) => p.role === "participant").map((p) => {
           const g = latest.get(p.id);
           return (
@@ -1008,7 +982,7 @@ function DestinationAdmin({ s, update, setToast, now }: { s: DemoState; update: 
 
 function NextCard({ item, now, open }: { item: DemoPlanItem; now: Date; open: () => void }) {
   return (
-    <button onClick={open} className="card card-link overflow-hidden p-0 text-left">
+    <button onClick={open} className="panel card-link text-left">
       <div className="flex items-center gap-4 bg-gradient-to-br from-fjord-600 to-fjord-800 p-5 text-white">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15 text-3xl">{(KINDS[item.kind] ?? "📌").split(" ")[0]}</span>
         <div className="min-w-0 flex-1">
@@ -1050,7 +1024,7 @@ function DayList({ items, now, isOrg, openPlace, edit }: { items: DemoPlanItem[]
     <>
       {days.map((day) => (
         <section key={day} className="card">
-          <div className="mb-2 flex items-baseline gap-2"><h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2></div>
+          <div className="mb-2 flex items-baseline gap-2"><h2 className="h2 first-letter:uppercase">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2></div>
           <ul className="relative flex flex-col before:absolute before:bottom-4 before:left-[4.2rem] before:top-4 before:w-px before:bg-fjord-100">
             {items.filter((p) => p.day === day).sort((a, b) => a.time.localeCompare(b.time)).map((p) => (
               <li key={p.id} className="flex items-start">
@@ -1071,9 +1045,7 @@ function Program({ s, openPlace }: { s: DemoState; openPlace: (id: string) => vo
   const hidden = s.plan.length - visible.length;
   return (
     <>
-      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">
-        Programmet avsløres litt etter litt. Når noe nærmer seg, dukker det opp her med sted og kart.
-      </p>
+      <PageTitle title="Program" sub="Programmet avsløres litt etter litt. Når noe nærmer seg, dukker det opp her med sted og kart." />
       <DayList items={visible} now={now} isOrg={false} openPlace={openPlace} />
       {hidden > 0 && <div className="card"><Empty icon="🤫">{hidden} punkter til er fortsatt hemmelige.</Empty></div>}
     </>
@@ -1106,7 +1078,7 @@ function PlaceSheet({ item, isOrg, now, close, edit, remove }: { item: DemoPlanI
           {item.info && <p className="whitespace-pre-wrap">{item.info}</p>}
           {dir && <a href={dir} target="_blank" rel="noopener noreferrer" className="btn">🧭 Veibeskrivelse</a>}
           {isOrg && (
-            <div className="rounded-2xl bg-[#fff1c7] p-4 text-sm text-fjord-950">
+            <div className="rounded-2xl bg-sun-100 p-4 text-sm text-fjord-950">
               <p className="font-semibold">🔒 Bare for arrangører</p>
               <p className="mt-1">{revealLabel(item.reveal, item.revealMin)} · {isRevealed(item, now) ? "deltakerne ser dette nå" : "deltakerne ser ikke dette ennå"}</p>
               {item.note && <p className="mt-1">Notat: {item.note}</p>}
@@ -1127,7 +1099,7 @@ function Plan({ s, update, openPlace, edit }: { s: DemoState; update: (f: (d: De
   const now = nowOf(s);
   return (
     <>
-      <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950"><span>🔒</span><span>Deltakerne ser et punkt, med sted og kart, først når det nærmer seg. Trykk ✏️ for å endre eller slette et punkt. Bytt til «Deltaker» og bruk ⏱️ øverst for å se hva de ser.</span></p>
+      <p className="flex items-start gap-2 rounded-2xl bg-sun-100 px-4 py-3 text-sm text-fjord-950"><span>🔒</span><span>Deltakerne ser et punkt, med sted og kart, først når det nærmer seg. Trykk ✏️ for å endre eller slette et punkt. Bytt til «Deltaker» og bruk ⏱️ øverst for å se hva de ser.</span></p>
       <DayList items={s.plan} now={now} isOrg openPlace={openPlace} edit={edit} />
       <div className="card">
         <h2 className="h2 mb-3">Legg til i planen</h2>
@@ -1192,7 +1164,7 @@ function Hints({ s, update, setToast }: { s: DemoState; update: (f: (d: DemoStat
       </div>
       <section className="card">
         <h2 className="h2">Alle hint</h2>
-        <ul className="mt-2 divide-y divide-fjord-50">
+        <ul className="mt-2 divide-y divide-fjord-100">
           {[...s.hints].sort((a, b) => b.publish_at.localeCompare(a.publish_at)).map((h) => (
             <li key={h.id} className="flex gap-3 py-2.5">
               <div className="flex-1">
@@ -1260,6 +1232,7 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
   });
   return (
     <>
+      <PageTitle title="Gjengen" sub={`${s.people.length} er med på turen`} />
       <section className="card">
         <SectionTitle title="🥃 Straffeshots" sub={isOrg ? "Arrangører kan dele ut så mange de vil" : left > 0 ? `Du har ${left} å dele ut (premie)` : "Vinn en premie for å få dele ut selv"} />
         {left > 0 && (
@@ -1276,7 +1249,7 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
             <button className="btn">Gi straffeshot</button>
           </form>
         )}
-        <ul className="flex flex-col divide-y divide-fjord-50">
+        <ul className="flex flex-col divide-y divide-fjord-100">
           {s.shots.map((x) => (
             <li key={x.id} className="flex items-start gap-3 py-2.5">
               <Avatar name={nameOf(s, x.to)} size={32} />
@@ -1297,7 +1270,7 @@ function Crew({ s, me, isOrg, update }: { s: DemoState; me: string; isOrg: boole
 
       <section className="card">
         <SectionTitle title={`Med på turen (${s.people.length})`} action={isOrg && <button onClick={() => setAddPerson(true)} className="btn-ghost">+ Legg til</button>} />
-        <ul className="divide-y divide-fjord-50">
+        <ul className="divide-y divide-fjord-100">
           {s.people.map((p) => {
             const owed = s.shots.filter((x) => x.to === p.id && !x.taken).length;
             return (
@@ -1352,7 +1325,7 @@ function Feed({ s, me }: { s: DemoState; me: string }) {
   return (
     <div className="grid gap-3">
       <InstallHint />
-      <ul className="flex flex-col divide-y divide-fjord-50">
+      <ul className="flex flex-col divide-y divide-fjord-100">
         {items.map((n) => (
           <li key={n.id} className="flex gap-3 py-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-fjord-50 text-xl">{n.icon}</span>

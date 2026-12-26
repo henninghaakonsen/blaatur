@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Hemmelig tur, felles trening",
     start_url: "/",
     display: "standalone",
-    background_color: "#eef6fb",
-    theme_color: "#185b8b",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     lang: "nb",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

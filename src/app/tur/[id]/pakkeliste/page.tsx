@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
-import { Empty } from "@/components/ui";
+import { Empty, PageTitle } from "@/components/ui";
 import { addPackingItem, deletePackingItem, togglePackingReveal } from "../actions";
 
 export default function PackingPage(props: PageProps<"/tur/[id]/pakkeliste">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Packing params={props.params} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><Packing params={props.params} /></Suspense>;
 }
 
 type Item = { id: string; item: string; category: string | null; revealed: boolean };
@@ -23,16 +23,12 @@ async function Packing({ params }: { params: PageProps<"/tur/[id]/pakkeliste">["
 
   return (
     <>
-      {isOrganizer ? (
-        <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950"><span>👁️</span><span>Trykk på merket for å avsløre eller skjule et element for deltakerne.</span></p>
-      ) : (
-        <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Dette har arrangørene avslørt så langt. Det kan komme mer! 👀</p>
-      )}
+      <PageTitle title="Pakkeliste" sub={isOrganizer ? "Trykk på merket for å vise eller skjule en ting for deltakerne." : "Dette har arrangørene avslørt så langt. Det kan komme mer!"} />
       {groups.size === 0 && <div className="card"><Empty icon="🎒">Ingenting her ennå.</Empty></div>}
       {[...groups.entries()].map(([cat, items]) => (
         <section key={cat} className="card">
           <h2 className="h2">{cat}</h2>
-          <ul className="mt-2 flex flex-col divide-y divide-fjord-50">
+          <ul className="mt-2 flex flex-col divide-y divide-fjord-100">
             {items.map((it) => (
               <li key={it.id} className="flex items-center gap-3 py-2.5">
                 <span className="h-5 w-5 shrink-0 rounded-md ring-2 ring-fjord-200" aria-hidden />

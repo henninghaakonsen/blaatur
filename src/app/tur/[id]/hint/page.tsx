@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
 import { OrganizerOnly } from "@/components/organizer-only";
+import { PlanTabs } from "../plan-tabs";
 import { fmtDate } from "@/lib/util";
 import { addHint, deleteHint } from "../actions";
 
 export default function HintPage(props: PageProps<"/tur/[id]/hint">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Hints params={props.params} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><Hints params={props.params} /></Suspense>;
 }
 
 async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"] }) {
@@ -20,6 +21,7 @@ async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"]
 
   return (
     <>
+      <PlanTabs tripId={id} active="hint" />
       <section className="card">
         <h2 className="h2 mb-1">Slipp et hint</h2>
         <p className="muted mb-3">Alle på turen får push-varsel når hintet publiseres. La tidspunktet stå tomt for å publisere nå.</p>
@@ -31,7 +33,7 @@ async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"]
       </section>
       <section className="card">
         <h2 className="h2">Alle hint</h2>
-        <ul className="mt-2 flex flex-col divide-y divide-fjord-50">
+        <ul className="mt-2 flex flex-col divide-y divide-fjord-100">
           {(data ?? []).map((h) => {
             const scheduled = new Date(h.publish_at) > now;
             return (

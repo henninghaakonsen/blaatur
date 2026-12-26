@@ -24,8 +24,8 @@ export default function Home(props: PageProps<"/">) {
           <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">Hemmelig tur.<br />Felles utfordringer.</h1>
         </div>
       </header>
-      <main className="relative mx-auto -mt-8 flex max-w-xl flex-col gap-4 px-4">
-        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+      <main className="mx-auto flex max-w-xl flex-col gap-6 px-5 pt-6">
+        <Suspense fallback={<div className="skeleton h-40" />}>
           <HomeContent searchParams={props.searchParams} />
         </Suspense>
         <footer className="text-center">
@@ -42,7 +42,7 @@ async function HomeProfileLink() {
   const { supabase, user } = await getSessionUser();
   if (!user) return null;
   const { data: profile } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle<HeaderProfile>();
-  return <ProfileLink profile={profile} />;
+  return <ProfileLink profile={profile} tone="dark" />;
 }
 
 type TripRow = { role: "organizer" | "participant"; trips: { id: string; name: string; starts_on: string; ends_on: string } };
@@ -85,7 +85,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
   return (
     <>
       <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between rounded-3xl bg-white px-5 py-3 shadow-sm">
+        <div className="flex items-center justify-between">
           <h2 className="h2">Turene dine</h2>
           <Link href="/installer" className="btn-ghost">📲 Installer appen</Link>
         </div>
@@ -94,7 +94,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
           const d = daysUntil(t.starts_on);
           return (
             <Link key={t.id} href={`/tur/${t.id}`} className="card card-link flex items-center gap-4">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-2xl">🏔️</span>
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-fjord-50 text-2xl">🏔️</span>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-lg font-bold">{t.name}</p>
                 <p className="muted">{fmtDate(t.starts_on, { day: "numeric", month: "short" })} – {fmtDate(t.ends_on, { day: "numeric", month: "short", year: "numeric" })}</p>
