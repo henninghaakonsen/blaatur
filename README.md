@@ -6,6 +6,12 @@ Next.js 16 + Supabase (Postgres, RLS, Google-innlogging) + Strava + Web Push. Ho
 ## Roller
 - **Arrangør**: ser og redigerer plan, pakkeliste og hint, deler deltakerlenken og gjør andre til arrangør under Gjengen. Det finnes ingen arrangørlenke.
 - **Deltaker**: ser nedtelling, publiserte hint, avslørte pakkeliste-elementer og treningen.
+
+**Deltakervisning**: arrangører kan trykke på «Arrangør» øverst på turen og se den slik deltakerne ser den. Appen sender da hodet
+`x-view-as-participant` med turens id, og `is_trip_organizer` svarer «nei» (`0010_deltakervisning.sql`). Det er altså de samme reglene
+som for ekte deltakere, og rollen endres ikke. Nye tilgangsregler må bruke `is_trip_organizer`, ellers viser visningen for mye.
+Egne data (økter, avkrysninger, betalinger) er fortsatt dine, og det du krysser av, lagres.
+
 Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_turer.sql`), ikke bare i UI.
 
 ## Sidequests
@@ -55,8 +61,8 @@ Lenken må gå til `vipps.no` eller `vippsmobilepay.com`. Tabeller og regler lig
    Migreringene: `0001_turer` (profiler, turer, roller, plan, pakkeliste, hint, varsler), `0002_trening` (økter og Strava),
    `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter), `0004_profiler_for_eksisterende_brukere` (bare data),
    `0005_minutter_og_ukemal` (minutter og ukemål), `0006_budsjett_og_betaling` (delbetalinger og Vipps),
-   `0007_totalbudsjett` (ett totalbeløp per person), `0008_sidequest_datoer` (poeng regnes ut på nytt når datoene endres)
-   og `0009_bilder` (bilder på oppgaver, lager også den private bøtta i Storage).
+   `0007_totalbudsjett` (ett totalbeløp per person), `0008_sidequest_datoer` (poeng regnes ut på nytt når datoene endres),
+   `0009_bilder` (bilder på oppgaver, lager også den private bøtta i Storage) og `0010_deltakervisning` (se turen som deltaker).
    Regler: migreringene er idempotente (`if not exists`, `create or replace`, `drop … if exists` på policyer og triggere).
    **Når en migrering har kjørt i Supabase, endres den aldri.** Endringer kommer som nye filer (`0005_…`), og de er additive:
    ingen drop av tabeller, kolonner eller data. `npm run test:integration` kjører alle migreringene to ganger.

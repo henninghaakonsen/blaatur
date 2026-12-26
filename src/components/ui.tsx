@@ -41,11 +41,12 @@ export function PageTitle({ title, sub, action }: { title: React.ReactNode; sub?
   );
 }
 
-/** Topplinjen på alle sider: tilbake til venstre, snarveier til høyre. */
-export function TopBar({ back, children, maxWidth = "max-w-2xl", sticky = true }: { back: React.ReactNode; children?: React.ReactNode; maxWidth?: string; sticky?: boolean }) {
+/** Topplinjen på alle sider: tilbake til venstre, snarveier til høyre. `below` er en stripe som følger med når linjen står fast. */
+export function TopBar({ back, children, below, maxWidth = "max-w-2xl", sticky = true }: { back: React.ReactNode; children?: React.ReactNode; below?: React.ReactNode; maxWidth?: string; sticky?: boolean }) {
   return (
     <header className={`bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur ${sticky ? "sticky top-0 z-20" : ""}`}>
       <div className={`mx-auto flex min-h-16 items-center justify-between gap-3 px-5 ${maxWidth}`}>{back}<div className="flex shrink-0 items-center gap-2">{children}</div></div>
+      {below}
     </header>
   );
 }

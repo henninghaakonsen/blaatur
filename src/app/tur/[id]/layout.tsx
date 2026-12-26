@@ -4,6 +4,7 @@ import { ProfileLink } from "@/components/profile-link";
 import { BackLink } from "@/components/back-link";
 import { TopBar } from "@/components/ui";
 import { TripNav } from "./trip-nav";
+import { ParticipantViewBanner, RoleToggle } from "./participant-view";
 import { InstallBanner } from "@/components/install-guide";
 
 export default function TripLayout(props: LayoutProps<"/tur/[id]">) {
@@ -20,11 +21,11 @@ export default function TripLayout(props: LayoutProps<"/tur/[id]">) {
 
 async function Header({ params }: { params: LayoutProps<"/tur/[id]">["params"] }) {
   const { id } = await params;
-  const { profile, isOrganizer } = await getTripContext(id);
+  const { trip, profile, isOrganizer, isPreview } = await getTripContext(id);
   return (
     <>
-      <TopBar back={<BackLink />}>
-        {isOrganizer && <span className="chip bg-sun-100 text-fjord-950">Arrangør</span>}
+      <TopBar back={<BackLink />} below={isPreview && <ParticipantViewBanner tripId={trip.id} />}>
+        {(isOrganizer || isPreview) && <RoleToggle tripId={trip.id} viewing={isPreview} />}
         <ProfileLink profile={profile} />
       </TopBar>
       <TripNav id={id} isOrganizer={isOrganizer} />

@@ -81,19 +81,23 @@ export async function startTestDb(): Promise<TestDb> {
   };
 }
 
-/** Kjører spørringer som en innlogget bruker (rollen authenticated, auth.uid() = userId) i én transaksjon. */
 // Radene er løst typet med vilje: testene leser bare kolonnene de sjekker.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: Row[]; rowCount: number | null }>;
 
-export async function asUser<T>(db: TestDb, userId: string, fn: (q: Query) => Promise<T>): Promise<T> {
+/**
+ * Kjører spørringer som en innlogget bruker (rollen authenticated, auth.uid() = userId) i én transaksjon.
+ * `headers` er hodene i forespørselen, slik PostgREST gjør dem tilgjengelige for databasen.
+ */
+export async function asUser<T>(db: TestDb, userId: string, fn: (q: Query) => Promise<T>, headers: Record<string, string> = {}): Promise<T> {
   const c = new Client({ connectionString: db.url });
   await c.connect();
   try {
     await c.query("begin");
     await c.query("set local role authenticated");
     await c.query("select set_config('request.jwt.claim.sub', $1, true)", [userId]);
+    await c.query("select set_config('request.headers', $1, true)", [JSON.stringify(headers)]);
     const result = await fn((sql, params) => c.query(sql, params) as never);
     await c.query("commit");
     return result;
