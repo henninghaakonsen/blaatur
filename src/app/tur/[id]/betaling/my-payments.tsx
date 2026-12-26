@@ -1,38 +1,33 @@
 import { CopyButton } from "@/components/copy-button";
+import { Deadline, PaymentChip } from "@/components/payment-status";
 import { Empty, SectionTitle } from "@/components/ui";
-import { installmentStatus, kr, sumKr, type Installment, type InstallmentStatus, type PaymentInfo } from "@/lib/payments";
-import { fmtDate } from "@/lib/util";
-
-const STATUS: Record<InstallmentStatus, { label: string; className: string }> = {
-  paid: { label: "✓ Betalt", className: "bg-emerald-50 text-emerald-700" },
-  overdue: { label: "Fristen er ute", className: "bg-red-50 text-red-800" },
-  soon: { label: "Snart frist", className: "bg-sun-300/50 text-fjord-950" },
-  upcoming: { label: "Ikke betalt", className: "bg-slate-100 text-slate-600" },
-};
+import { installmentStatus, kr, sumKr, type Installment, type PaymentInfo } from "@/lib/payments";
 
 /** Det den innloggede selv skal betale, med frister og hvordan. Likt for deltakere og arrangører. */
 export function MyPayments({ installments, paid, info, today, isOrganizer }: {
   installments: Installment[]; paid: ReadonlySet<string>; info: PaymentInfo | null; today: string; isOrganizer: boolean;
 }) {
   const unpaid = installments.filter((i) => !paid.has(i.id));
+  const total = sumKr(installments);
+  const left = sumKr(unpaid);
   return (
     <section className="card">
-      <SectionTitle title="Din betaling" sub={installments.length > 0 ? `${kr(sumKr(installments))} til sammen` : undefined} />
+      <SectionTitle title="Din betaling" sub={installments.length > 0 ? `Du har betalt ${kr(total - left)} av ${kr(total)}${left > 0 ? `. ${kr(left)} gjenstår.` : "."}` : undefined} />
       {installments.length === 0 ? (
         <Empty icon="💸">{isOrganizer ? "Ingen betalinger ennå. Legg inn budsjettet under, og del det opp." : "Ingenting å betale ennå."}</Empty>
       ) : (
         <ul className="flex flex-col divide-y divide-fjord-100">
           {installments.map((i) => {
-            const status = STATUS[installmentStatus(i.due_on, paid.has(i.id), today)];
+            const status = installmentStatus(i.due_on, paid.has(i.id), today);
             return (
               <li key={i.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{i.title}</p>
-                  <p className="muted">Frist {fmtDate(i.due_on)}</p>
+                  <p className="break-words font-semibold">{i.title}</p>
+                  <p className="muted"><Deadline dueOn={i.due_on} status={status} /></p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <p className="font-display text-lg font-bold">{kr(i.amount_kr)}</p>
-                  <span className={`chip ${status.className}`}>{status.label}</span>
+                  <PaymentChip status={status} />
                 </div>
               </li>
             );

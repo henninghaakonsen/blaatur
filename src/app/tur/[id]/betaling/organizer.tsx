@@ -1,4 +1,5 @@
 import { ActionForm } from "@/components/action-form";
+import { CheckIcon } from "@/components/payment-status";
 import { Avatar, SectionTitle } from "@/components/ui";
 import { kr, nextPartNumber, sumKr, type Installment, type Payment, type PaymentInfo } from "@/lib/payments";
 import { fmtDate } from "@/lib/util";
@@ -46,23 +47,24 @@ export function InstallmentsSection({ tripId, installments, payments, people, to
 
 function InstallmentCard({ installment: i, people, paid, today }: { installment: Installment; people: Person[]; paid: ReadonlySet<string>; today: string }) {
   const paidCount = people.filter((p) => paid.has(p.id)).length;
-  const late = i.due_on < today && paidCount < people.length;
+  const allPaid = paidCount === people.length;
+  const late = i.due_on < today && !allPaid;
   return (
     <details className="rounded-2xl bg-fjord-50 p-4">
       <summary className="flex cursor-pointer items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{i.title}</p>
-          <p className="muted">{kr(i.amount_kr)} per person · frist {fmtDate(i.due_on)}</p>
+          <p className="muted">{kr(i.amount_kr)} per person · {late ? "fristen var" : "frist"} {fmtDate(i.due_on)}</p>
         </div>
-        <span className={`chip whitespace-nowrap ${paidCount === people.length ? "bg-emerald-50 text-emerald-700" : late ? "bg-red-50 text-red-800" : "bg-white text-slate-700"}`}>
-          {paidCount} av {people.length} betalt
+        <span className={`chip whitespace-nowrap ${allPaid ? "bg-emerald-100 text-emerald-800" : late ? "bg-red-100 text-red-800" : "bg-white text-slate-700"}`}>
+          {allPaid ? <><CheckIcon className="h-3.5 w-3.5" />Alle har betalt</> : `${paidCount} av ${people.length} betalt`}
         </span>
         <span className="text-slate-600" aria-hidden>▾</span>
       </summary>
       <ul className="mt-3 flex flex-col divide-y divide-fjord-100">
-        {people.map((p) => <PayerRow key={p.id} installmentId={i.id} person={p} hasPaid={paid.has(p.id)} />)}
+        {people.map((p) => <PayerRow key={p.id} installmentId={i.id} person={p} hasPaid={paid.has(p.id)} late={late} />)}
         {formerPayers(people, paid).map((id) => (
-          <PayerRow key={id} installmentId={i.id} person={{ id, name: "Har forlatt turen", avatar: null }} hasPaid />
+          <PayerRow key={id} installmentId={i.id} person={{ id, name: "Har forlatt turen", avatar: null }} hasPaid late={false} />
         ))}
       </ul>
       <details className="mt-2">
@@ -80,12 +82,11 @@ function InstallmentCard({ installment: i, people, paid, today }: { installment:
   );
 }
 
-function PayerRow({ installmentId, person: p, hasPaid }: { installmentId: string; person: Person; hasPaid: boolean }) {
+function PayerRow({ installmentId, person: p, hasPaid, late }: { installmentId: string; person: Person; hasPaid: boolean; late: boolean }) {
   return (
     <li className="flex items-center gap-3 py-2">
       <Avatar name={p.name} url={p.avatar} size={32} />
-      <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-      <PaidToggle installmentId={installmentId} userId={p.id} name={p.name} hasPaid={hasPaid} />
+      <PaidToggle installmentId={installmentId} userId={p.id} name={p.name} hasPaid={hasPaid} late={late} />
     </li>
   );
 }

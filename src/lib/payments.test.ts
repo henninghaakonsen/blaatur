@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installmentStatus, monthlyDates, nextPartNumber, osloToday, parseKr, parseVippsNumber, parseVippsUrl, splitAmount } from "./payments";
+import { deadlineText, installmentStatus, monthlyDates, nextPartNumber, osloToday, parseKr, parseVippsNumber, parseVippsUrl, splitAmount } from "./payments";
 
 describe("splitAmount", () => {
   it.each([[7000, 2, [3500, 3500]], [7000, 3, [2334, 2333, 2333]], [100, 1, [100]]])("deler %i i %i", (total, n, expected) => {
@@ -37,6 +37,14 @@ describe("installmentStatus", () => {
     ["mer enn en uke igjen", "2027-03-09", false, "upcoming"],
   ] as const)("%s", (_navn, due, paid, expected) => {
     expect(installmentStatus(due, paid, "2027-03-01")).toBe(expected);
+  });
+});
+
+describe("deadlineText", () => {
+  it.each([
+    ["paid", "Frist 1. mars"], ["upcoming", "Frist 1. mars"], ["soon", "Snart frist: 1. mars"], ["overdue", "Fristen var 1. mars"],
+  ] as const)("%s → %s", (status, expected) => {
+    expect(deadlineText("2027-03-01", status)).toBe(expected);
   });
 });
 

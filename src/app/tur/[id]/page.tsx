@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { buildJourney, type JourneyStop, tripPhase } from "@/lib/journey";
 import { notifyDueHints } from "@/lib/push";
 import { Countdown, JourneyTimeline } from "@/components/journey";
+import { CheckIcon } from "@/components/payment-status";
 import { Chevron, ProgressRing } from "@/components/ui";
 import type { Completion, Task } from "@/lib/sidequests";
 import { summarizeTasks } from "@/lib/weekly-progress";
@@ -92,8 +93,15 @@ function SidequestRow({ sq, tripId, completions }: { sq: SidequestSummary; tripI
 function StopLink({ stop, tripId, isOrganizer }: { stop: JourneyStop; tripId: string; isOrganizer: boolean }) {
   const base = `/tur/${tripId}`;
   if (stop.kind === "payment") {
+    if (stop.status === "paid") {
+      return (
+        <Link href={`${base}/betaling`} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-emerald-100 px-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-200">
+          <CheckIcon />Betalt<span className="sr-only">: {stop.installment.title}. Se betalingene dine</span>
+        </Link>
+      );
+    }
     const urgent = stop.status === "overdue" || stop.status === "soon";
-    return <Link href={`${base}/betaling`} className={urgent ? "btn min-h-11 py-2" : "btn-ghost"}>{stop.status === "paid" ? "Se" : "Betal"}</Link>;
+    return <Link href={`${base}/betaling`} className={urgent ? "btn min-h-11 py-2" : "btn-ghost"}>Betal<span className="sr-only"> {stop.installment.title}</span></Link>;
   }
   if (stop.kind === "pack") return <Link href={`${base}/pakkeliste`} className="btn-ghost">Se listen</Link>;
   if (!isOrganizer) return null;
