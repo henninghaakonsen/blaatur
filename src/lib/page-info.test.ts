@@ -8,6 +8,8 @@ describe("pageInfo", () => {
     expect(pageInfo("/")).toEqual({ page: "/" });
     expect(pageInfo(`/tur/${TRIP}/plan`)).toEqual({ page: "/tur/:tripId/plan", tripId: TRIP });
     expect(pageInfo(`/tur/${TRIP}/sidequests/${QUEST}`)).toEqual({ page: "/tur/:tripId/sidequests/:sidequestId", tripId: TRIP, sidequestId: QUEST });
+    expect(pageInfo(`/tur/${TRIP}/sidequests/oppgave/${QUEST}`)).toEqual({ page: "/tur/:tripId/sidequests/oppgave/:taskId", tripId: TRIP, taskId: QUEST });
+    expect(pageInfo(`/tur/${TRIP}/sidequests/gruppe/ny`)).toEqual({ page: "/tur/:tripId/sidequests/gruppe/ny", tripId: TRIP });
   });
 
   it("utelater invitasjonskoder, demo-nøkkelen og annet ukjent", () => {

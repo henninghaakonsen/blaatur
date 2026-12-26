@@ -14,11 +14,16 @@ Egne data (økter, avkrysninger, betalinger) er fortsatt dine, og det du krysser
 
 Skjulingen håndheves med row level security i databasen (`supabase/migrations/0001_turer.sql`), ikke bare i UI.
 
-## Sidequests
-Turen er hovedsaken. Arrangørene kan legge til **sidequests**: utfordringer fram mot turen (trening, ferdigheter, hva som helst).
-En sidequest har oppgaver med poeng. En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening**
-(f.eks. «løp 10 km på én tur» eller «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn
-(trigger på `workouts`, se `supabase/migrations/0003_sidequests.sql`). Har en sidequest treningsoppgaver, viser den også km-liste og økter.
+## Oppgaver og grupper
+Turen er hovedsaken. Arrangørene kan legge til **oppgaver** med poeng fram mot turen (trening, ferdigheter, hva som helst).
+En oppgave står alene, med egne datoer og egen synlighet, eller hører til en **gruppe**. Gruppen bestemmer da datoer og synlighet for
+alle oppgavene sine, og har egen poengliste. Den samlede poenglista for turen ligger under Oppgaver → Poeng.
+I databasen og adressene heter en gruppe `sidequest`: `sidequest_tasks.sidequest_id` er tom for enkeltoppgaver (`0011_enkeltoppgaver.sql`).
+Demoen viser fortsatt den gamle inndelingen, der alle oppgaver ligger i en sidequest.
+
+En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening** (f.eks. «løp 10 km på én tur» eller
+«3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn (trigger på `workouts`). Finnes det treningsoppgaver,
+vises også km-liste og økter.
 
 ## Bilder på oppgaver
 Alle på turen kan legge bilder på oppgavene. Arrangøren kan kreve bilde, og da godkjennes oppgaven først når bildet er på plass (`0009_bilder.sql`).
@@ -62,7 +67,8 @@ Lenken må gå til `vipps.no` eller `vippsmobilepay.com`. Tabeller og regler lig
    `0003_sidequests` (oppgaver, poeng og automatisk løsning fra økter), `0004_profiler_for_eksisterende_brukere` (bare data),
    `0005_minutter_og_ukemal` (minutter og ukemål), `0006_budsjett_og_betaling` (delbetalinger og Vipps),
    `0007_totalbudsjett` (ett totalbeløp per person), `0008_sidequest_datoer` (poeng regnes ut på nytt når datoene endres),
-   `0009_bilder` (bilder på oppgaver, lager også den private bøtta i Storage) og `0010_deltakervisning` (se turen som deltaker).
+   `0009_bilder` (bilder på oppgaver, lager også den private bøtta i Storage), `0010_deltakervisning` (se turen som deltaker)
+   og `0011_enkeltoppgaver` (oppgaver uten gruppe og samlet poengliste).
    Regler: migreringene er idempotente (`if not exists`, `create or replace`, `drop … if exists` på policyer og triggere).
    **Når en migrering har kjørt i Supabase, endres den aldri.** Endringer kommer som nye filer (`0005_…`), og de er additive:
    ingen drop av tabeller, kolonner eller data. `npm run test:integration` kjører alle migreringene to ganger.
@@ -156,5 +162,5 @@ Google-innlogging lokalt krever at Google-provideren er satt opp i `supabase/con
 ## Varsler
 - Nytt hint (umiddelbart, eller når et planlagt hint passerer tidspunktet).
 - Når noen som deler Strava-økter laster opp en ny økt.
-- Ukesoppsummering mandager.
+- Ukesoppsummering mandager, én per tur der en treningsoppgave pågår.
 På iPhone må appen legges til på hjemskjermen (iOS 16.4+) før varsler kan slås på.

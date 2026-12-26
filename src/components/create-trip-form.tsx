@@ -14,7 +14,7 @@ export function CreateTripForm() {
       </div>
       {state.error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{state.error}</p>}
       <SubmitButton className="btn" pendingLabel="Oppretter …">Opprett tur</SubmitButton>
-      <p className="muted">Du blir arrangør. Etterpå får du én lenke til deltakere og én til medarrangører, og kan legge til sidequests.</p>
+      <p className="muted">Du blir arrangør. Etterpå får du én lenke til deltakere og én til medarrangører, og kan legge til oppgaver.</p>
     </form>
   );
 }

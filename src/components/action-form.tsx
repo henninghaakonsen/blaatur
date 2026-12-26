@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { PendingButton } from "@/components/pending";
 
 export type FormState = { error?: string };
@@ -9,14 +9,24 @@ export function ActionForm({ action, submitLabel, pendingLabel, children }: {
   action: (f: FormData) => Promise<FormState>; submitLabel: string; pendingLabel?: string; children: React.ReactNode;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  // Next beholder siden man forlater i minnet. Går handlingen til en ny side, må skjemaet være friskt neste gang det åpnes.
+  const saving = useRef(false);
+  const [version, setVersion] = useState(0);
+  useEffect(() => () => {
+    if (!saving.current) return;
+    saving.current = false;
+    setVersion((v) => v + 1);
+  }, []);
   const [state, run, pending] = useActionState<FormState, FormData>(async (_prev, f) => {
-    const result = await action(f);
+    saving.current = true;
+    const result = await action(f); // kommer aldri tilbake hit når handlingen går til en ny side
+    saving.current = false;
     if (!result.error) form.current?.reset();
     return result;
   }, {});
   return (
     // onSubmit i stedet for action, fordi React ellers tømmer skjemaet også når lagringen feiler.
-    <form ref={form} className="grid gap-3" onSubmit={(e) => {
+    <form key={version} ref={form} className="grid gap-3" onSubmit={(e) => {
       e.preventDefault();
       if (pending) return;
       const f = new FormData(e.currentTarget);

@@ -8,6 +8,7 @@ import { osloToUtc } from "@/lib/util";
 import { createLogger } from "@/lib/log";
 import { friendlyDbError } from "@/lib/db-errors";
 import { checkSidequestDates } from "@/lib/sidequests";
+import { parseCriteria, parsePoints } from "@/lib/task-form";
 import { cleanJpeg, removeDeletedPhotos, storePhoto } from "@/lib/photos";
 import { MAX_PHOTOS_PER_TASK, PHOTO_MAX_BYTES } from "@/lib/photo-rules";
 import type { FormState } from "@/components/action-form";
@@ -134,68 +135,99 @@ export async function removeMember(tripId: string, userId: string) {
   refresh();
 }
 
-// ---- Sidequests (RLS: arrangører lager og endrer) ----
-export async function createSidequest(tripId: string, f: FormData) {
-  const { supabase, done } = await db("createSidequest", { tripId });
-  const { data, error } = await supabase.from("sidequests").insert({
-    trip_id: tripId, title: str(f, "title"), description: str(f, "description"), emoji: str(f, "emoji") ?? "⭐",
-    starts_on: str(f, "starts_on") ?? new Date().toISOString().slice(0, 10), ends_on: str(f, "ends_on"),
-    published: f.get("published") === "on",
-  }).select("id").single();
-  done(error);
-  redirect(`/tur/${tripId}/sidequests/${data!.id}`);
-}
-/** Feil returneres som tekst, så arrangøren ser hva som er galt i skjemaet. Databasen regner ut poengene på nytt (0008). */
-export async function updateSidequestDates(tripId: string, id: string, f: FormData): Promise<FormState> {
-  const { supabase, user, check } = await db("updateSidequestDates", { tripId, sidequestId: id });
+// ---- Oppgaver og grupper (RLS: arrangører lager og endrer). En gruppe er en rad i sidequests. ----
+type FormContext = Awaited<ReturnType<typeof db>> & { failed: (error: { code?: string; message: string }) => FormState };
+
+/** Som db(), for skjemaer der feilen skal vises som tekst i stedet for å kastes. */
+async function formDb(action: string, ids: Ids): Promise<FormContext> {
+  const context = await db(action, ids);
   const failed = (error: { code?: string; message: string }): FormState => {
-    log.error({ action: "updateSidequestDates", userId: user.id, tripId, sidequestId: id, err: error }, "Handlingen feilet");
+    log.error({ action, userId: context.user.id, ...ids, err: error }, "Handlingen feilet");
     return { error: friendlyDbError(error) };
   };
-  const { data: trip, error: tripError } = await supabase.from("trips").select("starts_on").eq("id", tripId).single<{ starts_on: string }>();
-  if (tripError) return failed(tripError);
-  const dates = { starts_on: str(f, "starts_on"), ends_on: str(f, "ends_on") };
-  const invalid = checkSidequestDates(dates.starts_on, dates.ends_on, trip.starts_on);
-  if (invalid) return { error: invalid };
-  const { data, error } = await supabase.from("sidequests").update(dates).eq("id", id).eq("trip_id", tripId).select("id");
+  return { ...context, failed };
+}
+
+const NOT_ORGANIZER = "Bare arrangører kan gjøre dette.";
+
+/** Datoer og synlighet, likt for enkeltoppgaver og grupper. Databasen regner ut poengene på nytt når datoene endres. */
+async function readPeriod({ supabase, failed }: FormContext, tripId: string, f: FormData) {
+  const { data: trip, error } = await supabase.from("trips").select("starts_on").eq("id", tripId).single<{ starts_on: string }>();
   if (error) return failed(error);
-  // RLS gir null rader, ikke feil, når brukeren ikke er arrangør.
-  if (!data.length) return { error: "Bare arrangører kan endre datoene." };
-  check(null);
-  return {};
+  const period = { starts_on: str(f, "starts_on"), ends_on: str(f, "ends_on"), published: f.get("published") === "on" };
+  const invalid = checkSidequestDates(period.starts_on, period.ends_on, trip.starts_on);
+  return invalid ? { error: invalid } : { period };
 }
-export async function setSidequestPublished(id: string, published: boolean) {
-  const { supabase, check } = await db(published ? "publishSidequest" : "unpublishSidequest", { sidequestId: id });
-  check((await supabase.from("sidequests").update({ published }).eq("id", id)).error);
+
+export async function saveGroup(tripId: string, id: string | null, f: FormData): Promise<FormState> {
+  const context = await formDb(id ? "updateGroup" : "createGroup", { tripId, ...(id ? { sidequestId: id } : {}) });
+  const { supabase, failed, done } = context;
+  const title = str(f, "title");
+  if (!title) return { error: "Skriv et navn på gruppen." };
+  const result = await readPeriod(context, tripId, f);
+  if (!("period" in result)) return result;
+  const row = { title, description: str(f, "description"), emoji: str(f, "emoji") ?? "⭐", ...result.period };
+  const { data, error } = id
+    ? await supabase.from("sidequests").update(row).eq("id", id).eq("trip_id", tripId).select("id")
+    : await supabase.from("sidequests").insert({ ...row, trip_id: tripId }).select("id");
+  if (error) return failed(error);
+  if (!data.length) return { error: NOT_ORGANIZER }; // RLS gir null rader, ikke feil, når brukeren ikke er arrangør
+  done(null);
+  redirect(`/tur/${tripId}/sidequests/${data[0].id}`);
 }
-export async function deleteSidequest(tripId: string, id: string) {
-  const { supabase, done } = await db("deleteSidequest", { tripId, sidequestId: id });
-  const { error } = await supabase.from("sidequests").delete().eq("id", id);
-  done(error);
+/** Sletter også oppgavene i gruppen. */
+export async function deleteGroup(tripId: string, id: string) {
+  const { supabase, done } = await db("deleteGroup", { tripId, sidequestId: id });
+  done((await supabase.from("sidequests").delete().eq("id", id).eq("trip_id", tripId)).error);
   after(removeDeletedPhotos);
   redirect(`/tur/${tripId}/sidequests`);
 }
-export async function addTask(sidequestId: string, f: FormData) {
-  const { supabase, check } = await db("addTask", { sidequestId });
-  const num = (k: string) => { const v = Number(String(f.get(k) ?? "").replace(",", ".")); return v > 0 ? v : undefined; };
-  const rule = f.get("rule") === "workout" ? "workout" : "manual";
-  const sport = str(f, "sport");
-  const weekly = f.get("window") === "week";
-  const criteria = rule === "workout"
-    ? {
-        sports: sport ? [sport] : [], min_km: num("min_km"), min_minutes: num("min_minutes"), count: num("count"),
-        sum_km: num("sum_km"), sum_minutes: num("sum_minutes"), window: weekly ? "week" : "total", repeat: weekly && f.get("repeat") === "on",
-      }
-    : {};
-  check((await supabase.from("sidequest_tasks").insert({
-    sidequest_id: sidequestId, title: str(f, "title"), description: str(f, "description"), points: num("points") ?? 1, rule, criteria,
-    ...(f.get("photo_required") === "on" ? { photo_required: true } : {}), // utelatt ellers, så skjemaet virker før 0009 er kjørt
-  })).error);
+
+/** Ny eller endret oppgave. Hvordan den løses, velges når den lages, og kan ikke endres etterpå (avkrysningene ville blitt feil). */
+export async function saveTask(tripId: string, id: string | null, f: FormData): Promise<FormState> {
+  const context = await formDb(id ? "updateTask" : "addTask", { tripId, ...(id ? { taskId: id } : {}) });
+  const { supabase, failed, done } = context;
+  const title = str(f, "title");
+  if (!title) return { error: "Skriv hva oppgaven er." };
+  const points = parsePoints(f);
+  if (points === null) return { error: "Poeng må være et helt tall fra 0 til 1000." };
+
+  const groupId = str(f, "group");
+  if (groupId) {
+    const { data: group, error } = await supabase.from("sidequests").select("id").eq("id", groupId).eq("trip_id", tripId).maybeSingle();
+    if (error) return failed(error);
+    if (!group) return { error: "Fant ikke gruppen. Den kan være slettet." };
+  }
+  // I en gruppe bestemmer gruppen datoer og synlighet.
+  const result = groupId ? { period: { starts_on: null, ends_on: null, published: true } } : await readPeriod(context, tripId, f);
+  if (!("period" in result)) return result;
+
+  let rule = f.get("rule") === "workout" ? "workout" : "manual";
+  if (id) {
+    const { data: existing, error } = await supabase.from("sidequest_tasks").select("rule").eq("id", id).eq("trip_id", tripId).maybeSingle<{ rule: string }>();
+    if (error) return failed(error);
+    if (!existing) return { error: "Fant ikke oppgaven. Den kan være slettet." };
+    rule = existing.rule;
+  }
+  const row = {
+    title, points, description: str(f, "description"), sidequest_id: groupId, photo_required: f.get("photo_required") === "on",
+    criteria: rule === "workout" ? parseCriteria(f) : {}, ...result.period,
+  };
+  const { data, error } = id
+    ? await supabase.from("sidequest_tasks").update(row).eq("id", id).eq("trip_id", tripId).select("id")
+    : await supabase.from("sidequest_tasks").insert({ ...row, rule, trip_id: tripId }).select("id");
+  if (error) return failed(error);
+  if (!data.length) return { error: NOT_ORGANIZER };
+  done(null);
+  redirect(`/tur/${tripId}/sidequests${groupId ? `/${groupId}` : ""}`);
 }
-export async function deleteTask(id: string) {
-  const { supabase, check } = await db("deleteTask", { taskId: id });
-  check((await supabase.from("sidequest_tasks").delete().eq("id", id)).error);
+export async function deleteTask(tripId: string, id: string) {
+  const { supabase, done } = await db("deleteTask", { tripId, taskId: id });
+  const { data, error } = await supabase.from("sidequest_tasks").delete().eq("id", id).eq("trip_id", tripId).select("sidequest_id");
+  done(error);
   after(removeDeletedPhotos);
+  const groupId = data?.[0]?.sidequest_id;
+  redirect(`/tur/${tripId}/sidequests${groupId ? `/${groupId}` : ""}`);
 }
 export async function toggleTask(taskId: string, done: boolean) {
   const { supabase, user, check } = await db(done ? "undoTask" : "completeTask", { taskId });
@@ -206,10 +238,6 @@ export async function toggleTask(taskId: string, done: boolean) {
 }
 
 // ---- Bilder på oppgaver (0009_bilder.sql) ----
-export async function setPhotoRequired(taskId: string, required: boolean) {
-  const { supabase, check } = await db(required ? "requirePhoto" : "unrequirePhoto", { taskId });
-  check((await supabase.from("sidequest_tasks").update({ photo_required: required }).eq("id", taskId)).error);
-}
 /** Feil returneres som tekst, så deltakeren ser hva som er galt. Er bilde påkrevd, godkjenner databasen oppgaven. */
 export async function addTaskPhoto(taskId: string, f: FormData): Promise<FormState> {
   const { supabase, user, check } = await db("addTaskPhoto", { taskId });
@@ -221,9 +249,9 @@ export async function addTaskPhoto(taskId: string, f: FormData): Promise<FormSta
   if (!(file instanceof Blob) || !file.size) return { error: "Velg et bilde." };
   if (file.size > PHOTO_MAX_BYTES) return { error: "Bildet er for stort. Prøv et annet." };
 
-  // RLS: raden finnes bare for den som er med på turen og ser sidequesten. Lagringen under bruker service role.
-  const { data: task, error: taskError } = await supabase.from("sidequest_tasks").select("sidequests(trip_id)").eq("id", taskId)
-    .maybeSingle<{ sidequests: { trip_id: string } }>();
+  // RLS: raden finnes bare for den som er med på turen og ser oppgaven. Lagringen under bruker service role.
+  const { data: task, error: taskError } = await supabase.from("sidequest_tasks").select("trip_id").eq("id", taskId)
+    .maybeSingle<{ trip_id: string }>();
   if (taskError) return failed(taskError);
   if (!task) return { error: "Fant ikke oppgaven. Den kan være slettet." };
   const { count, error: countError } = await supabase.from("task_photos").select("id", { count: "exact", head: true }).eq("task_id", taskId).eq("user_id", user.id);
@@ -232,7 +260,7 @@ export async function addTaskPhoto(taskId: string, f: FormData): Promise<FormSta
 
   const jpeg = await cleanJpeg(new Uint8Array(await file.arrayBuffer()));
   if (!jpeg) return { error: "Bildet kunne ikke leses. Prøv et annet." };
-  const { error } = await storePhoto({ tripId: task.sidequests.trip_id, taskId, userId: user.id, jpeg });
+  const { error } = await storePhoto({ tripId: task.trip_id, taskId, userId: user.id, jpeg });
   if (error) return failed(error);
   check(null);
   return {};

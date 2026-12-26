@@ -71,11 +71,11 @@ export const isDeauthorization = (e: StravaEvent) => e.object_type === "athlete"
 const DEFAULT_HISTORY_DAYS = 30;
 
 /**
- * Hvor langt tilbake historikken hentes ved tilkobling: fra den tidligste sidequesten, men alltid minst 30 dager. Starter
- * alle sidequestene fram i tid, ville «after» ellers blitt en framtidig dato, og den gir 400 fra Strava.
+ * Hvor langt tilbake historikken hentes ved tilkobling: fra den tidligste oppgaven eller gruppen, men alltid minst 30 dager. Starter
+ * alle fram i tid, ville «after» ellers blitt en framtidig dato, og den gir 400 fra Strava.
  */
-export function historyStart(sidequestStarts: string[], now: number) {
-  const starts = sidequestStarts.map((d) => Date.parse(d)).filter(Number.isFinite);
+export function historyStart(startDates: string[], now: number) {
+  const starts = startDates.map((d) => Date.parse(d)).filter(Number.isFinite);
   return new Date(Math.min(now - DEFAULT_HISTORY_DAYS * DAY_MS, ...starts));
 }
 

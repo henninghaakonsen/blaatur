@@ -1,7 +1,7 @@
 // Hvor tilbakeknappen øverst til venstre fører. Rene funksjoner, så reglene kan testes uten nettleser.
 //
 // Faste foreldre: Reisen går til turlisten, og alt annet på en tur går til Reisen.
-// Sider som kan åpnes fra flere steder (en sidequest, profilen, installering) går dit man kom fra.
+// Sider som kan åpnes fra flere steder (en gruppe, profilen, installering) går dit man kom fra.
 
 /**
  * Sidene man har vært innom, eldst først. Den siste er siden man er på.
@@ -14,7 +14,7 @@ export const EMPTY_TRAIL: Trail = { paths: [], reachable: 0 };
 const MAX_PATHS = 50;
 
 const TRIP_LABELS: Record<string, string> = {
-  sidequests: "Sidequests", plan: "Plan", hint: "Hint", pakkeliste: "Pakking", gjengen: "Gjengen", betaling: "Betaling",
+  sidequests: "Oppgaver", plan: "Plan", hint: "Hint", pakkeliste: "Pakking", gjengen: "Gjengen", betaling: "Betaling",
 };
 
 function tripPath(path: string) {
@@ -22,12 +22,15 @@ function tripPath(path: string) {
   return root === "tur" && id ? { base: `/tur/${id}`, section, detail } : null;
 }
 
+const isTaskForm = ({ section, detail }: { section?: string; detail?: string }) =>
+  section === "sidequests" && (detail === "oppgave" || detail === "gruppe");
+
 function label(path: string, home: string): string {
   if (path === "/profil") return "Profil";
   const trip = tripPath(path);
   if (!trip) return home;
   if (!trip.section) return "Reisen";
-  return trip.section === "sidequests" && trip.detail ? "Sidequest" : TRIP_LABELS[trip.section] ?? "Reisen";
+  return trip.section === "sidequests" && trip.detail ? "Gruppen" : TRIP_LABELS[trip.section] ?? "Reisen";
 }
 
 /** Siden man var på før `path`. Under en sidevisning er `path` ikke lagt til i sporet ennå. */
@@ -41,8 +44,14 @@ export function backTarget(path: string, trail: Trail): BackTarget {
   if (trip) {
     if (!trip.section) return { href: "/", label: "Alle turer" };
     const list = `${trip.base}/sidequests`;
+    if (isTaskForm(trip)) {
+      // Skjemaene åpnes fra lista eller en gruppe. De er aldri et sted å gå tilbake til.
+      const from = previous && tripPath(previous);
+      const group = from && from.base === trip.base && from.section === "sidequests" && from.detail && !isTaskForm(from);
+      return group ? { href: previous, label: label(previous, "") } : { href: list, label: TRIP_LABELS.sidequests };
+    }
     const fromList = trip.section === "sidequests" && trip.detail && previous !== trip.base;
-    return fromList ? { href: list, label: "Sidequests" } : { href: trip.base, label: "Reisen" };
+    return fromList ? { href: list, label: TRIP_LABELS.sidequests } : { href: trip.base, label: "Reisen" };
   }
   const home = path === "/profil" ? "Alle turer" : "Forsiden";
   // Installering kan åpnes fra profilen, men ikke omvendt. Ellers ville de to pekt på hverandre.

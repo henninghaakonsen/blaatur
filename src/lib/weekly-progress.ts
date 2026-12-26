@@ -10,7 +10,7 @@ export type WeekGoal = { value: number; target: number; unit: "km" | "min" | "ø
 export type Week = { monday: string; number: number; met: boolean };
 export type WeeklyProgress = {
   weeks: Week[];
-  /** null før sidequesten starter og etter at den er slutt. */
+  /** null før perioden starter og etter at den er slutt. */
   current: { met: boolean; share: number; goals: WeekGoal[]; daysLeft: number } | null;
 };
 
@@ -69,7 +69,7 @@ export function weeklyProgress(c: WorkoutCriteria, workouts: SimpleWorkout[], fr
 
 export const weeksLabel = (n: number) => `${n} ${n === 1 ? "uke" : "uker"}`;
 
-/** Oppsummering av en sidequest. Ukesmål blir aldri «ferdige», så de telles i uker og ikke som oppgaver. */
+/** Oppsummering av oppgaver. Ukesmål blir aldri «ferdige», så de telles i uker og ikke som oppgaver. */
 export function summarizeTasks(
   tasks: { id: string; points: number; criteria: WorkoutCriteria }[],
   completions: { task_id: string; periods: number }[],

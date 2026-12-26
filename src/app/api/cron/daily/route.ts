@@ -5,7 +5,8 @@ import { cleanUpStaleAccounts } from "@/lib/strava";
 import { removeDeletedPhotos } from "@/lib/photos";
 import { missingEnv, STRAVA_ENV } from "@/lib/env";
 import { km } from "@/lib/util";
-import { isActive, usesWorkouts, type Sidequest, type Task } from "@/lib/sidequests";
+import { trainingActive } from "@/lib/sidequests";
+import { loadTaskWindows } from "@/lib/task-windows";
 import { createLogger } from "@/lib/log";
 
 const log = createLogger("cron");
@@ -38,16 +39,13 @@ async function weeklySummaries() {
   const admin = createAdminClient();
   const today = new Date().toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const { data: sqs, error } = await admin.from("sidequests")
-    .select("id, title, starts_on, ends_on, published, trips(id, name, starts_on), sidequest_tasks(rule)")
-    .eq("published", true).lte("starts_on", today)
-    .returns<(Pick<Sidequest, "id" | "title" | "starts_on" | "ends_on" | "published">
-      & { trips: { id: string; name: string; starts_on: string }; sidequest_tasks: { rule: Task["rule"] }[] })[]>();
-  if (error) log.error({ err: error }, "Kunne ikke lese sidequests til ukesoppsummeringen");
-  // Ukesoppsummering for sidequests der treningsøkter teller (minst én oppgave løses av økter).
-  const active = (sqs ?? []).filter((s) => usesWorkouts(s.sidequest_tasks) && isActive(s, s.trips.starts_on, today));
-  for (const sq of active) {
-    const t = sq.trips;
+  const { data: trips, error } = await admin.from("trips").select("id, name, starts_on").gte("ends_on", today)
+    .returns<{ id: string; name: string; starts_on: string }[]>();
+  if (error) log.error({ err: error }, "Kunne ikke lese turene til ukesoppsummeringen");
+  // Én oppsummering per tur der en synlig treningsoppgave pågår, uansett hvor mange grupper den har.
+  const windows = await Promise.all((trips ?? []).map((t) => loadTaskWindows(admin, t.id, t.starts_on)));
+  const active = (trips ?? []).filter((_, i) => trainingActive(windows[i], today));
+  for (const t of active) {
     const { data: members } = await admin.from("trip_members").select("user_id, profiles(display_name, share_strava)").eq("trip_id", t.id)
       .returns<{ user_id: string; profiles: { display_name: string; share_strava: boolean } }[]>();
     const ids = (members ?? []).map((m) => m.user_id);
@@ -64,10 +62,10 @@ async function weeklySummaries() {
     const top = members?.find((m) => m.user_id === topId)?.profiles.display_name.split(" ")[0];
     const days = Math.round((new Date(t.starts_on).getTime() - Date.now()) / 86_400_000);
     await sendPushToTrip(t.id, {
-      title: `${sq.title}: ${km(total)} km sist uke 📈`,
+      title: `${km(total)} km sist uke 📈`,
       body: `${top ? `${top} toppet med ${km(topM!)} km. ` : ""}${days} dager igjen til ${t.name}!`,
-      url: `/tur/${t.id}/sidequests/${sq.id}`,
-      tag: `weekly-${sq.id}`,
+      url: `/tur/${t.id}/sidequests?fane=poeng`,
+      tag: `weekly-${t.id}`,
     });
   }
   return active.length;

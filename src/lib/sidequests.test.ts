@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardTotal, checkSidequestDates, isActive, sidequestEnd, sortBoard, usesWorkouts } from "./sidequests";
+import { boardTotal, checkSidequestDates, dateNote, sidequestEnd, sortBoard, standing, taskWindow, trainingActive, trainingPeriod, usesWorkouts } from "./sidequests";
 
 describe("sidequestEnd", () => {
   it("bruker egen sluttdato når den finnes", () => {
@@ -30,12 +30,26 @@ describe("checkSidequestDates (endre start og slutt)", () => {
   });
 });
 
-describe("isActive", () => {
-  const sq = { starts_on: "2027-01-01", ends_on: null };
-  it("er aktiv mellom start og dagen før turen", () => {
-    expect(isActive(sq, "2027-09-16", "2027-09-15")).toBe(true);
-    expect(isActive(sq, "2027-09-16", "2027-09-16")).toBe(false);
-    expect(isActive(sq, "2027-09-16", "2026-12-31")).toBe(false);
+describe("taskWindow", () => {
+  const own = { starts_on: "2027-01-01", ends_on: "2027-01-31", published: false };
+  it("bruker oppgavens egne verdier når den står alene", () => {
+    expect(taskWindow(own, null, "2027-09-16")).toEqual({ from: "2027-01-01", to: "2027-01-31", published: false });
+  });
+  it("bruker gruppens verdier når den hører til en gruppe", () => {
+    expect(taskWindow(own, { starts_on: "2027-03-01", ends_on: null, published: true }, "2027-09-16")).toEqual({ from: "2027-03-01", to: "2027-09-15", published: true });
+  });
+});
+
+describe("trening på tvers av oppgavene", () => {
+  const t = (rule: "manual" | "workout", from: string, to: string, published = true) => ({ rule, window: { from, to, published } });
+  const tasks = [t("workout", "2027-02-01", "2027-03-01"), t("workout", "2027-01-10", "2027-01-20"), t("manual", "2026-01-01", "2028-01-01"), t("workout", "2026-06-01", "2028-01-01", false)];
+  it("perioden går fra første start til siste slutt, uten skjulte og manuelle oppgaver", () => {
+    expect(trainingPeriod(tasks)).toEqual({ from: "2027-01-10", to: "2027-03-01" });
+    expect(trainingPeriod([tasks[2]])).toBeNull();
+  });
+  it("er aktiv bare når en synlig treningsoppgave pågår", () => {
+    expect(trainingActive(tasks, "2027-01-20")).toBe(true);
+    expect(trainingActive(tasks, "2027-01-25")).toBe(false);
   });
 });
 
@@ -66,5 +80,32 @@ describe("topplista i km eller minutter", () => {
     expect(boardTotal(rows, "minutter")).toBe(21600);
     expect(boardTotal(rows, "km")).toBe(35000);
     expect(rows[0].name).toBe("Kari");
+  });
+});
+
+describe("dateNote", () => {
+  const w = { from: "2027-01-01", to: "2027-01-31" };
+  it("sier når oppgaven starter, slutter og er over", () => {
+    expect(dateNote(w, w.to, "2026-12-26")).toBe("Starter 1. januar, varer til 31. januar");
+    expect(dateNote(w, w.to, "2027-01-31")).toBe("Til 31. januar");
+    expect(dateNote(w, w.to, "2027-02-01")).toBe("Varte til 31. januar");
+  });
+  it("sier ingenting om en oppgave som varer til turen", () => {
+    expect(dateNote(w, null, "2027-01-10")).toBeNull();
+    expect(dateNote(w, null, "2026-12-26")).toBe("Starter 1. januar");
+  });
+});
+
+describe("standing", () => {
+  const tasks = [{ id: "a", points: 3 }, { id: "uke", points: 2 }];
+  const c = (task_id: string, user_id: string, periods = 1) => ({ task_id, user_id, periods });
+  it("ganger ukesmål med uker, og teller bare gruppens oppgaver", () => {
+    const all = [c("a", "ola"), c("uke", "ola", 4), c("a", "kari"), c("uke", "kari", 5), c("annen", "ola", 9)];
+    expect(standing(tasks, all, "ola")).toEqual({ points: 11, rank: 2 });
+    expect(standing(tasks, all, "kari")).toEqual({ points: 13, rank: 1 });
+  });
+  it("gir ingen plassering uten poeng, og samme plassering ved likt", () => {
+    expect(standing(tasks, [c("a", "ola"), c("a", "kari")], "per")).toEqual({ points: 0, rank: null });
+    expect(standing(tasks, [c("a", "ola"), c("a", "kari")], "kari").rank).toBe(1);
   });
 });

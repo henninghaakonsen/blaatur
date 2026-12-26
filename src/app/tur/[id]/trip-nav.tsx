@@ -15,7 +15,7 @@ export function TripNav({ id, isOrganizer }: { id: string; isOrganizer: boolean 
   const base = `/tur/${id}`;
   const tabs = [
     { href: base, label: "Reisen", icon: "route" },
-    { href: `${base}/sidequests`, label: "Sidequests", icon: "flag" },
+    { href: `${base}/sidequests`, label: "Oppgaver", icon: "flag" },
     ...(isOrganizer ? [{ href: `${base}/plan`, label: "Plan", icon: "map" }] : []),
     { href: `${base}/pakkeliste`, label: "Pakking", icon: "bag" },
     { href: `${base}/gjengen`, label: "Gjengen", icon: "people" },
