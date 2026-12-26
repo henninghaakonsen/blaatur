@@ -215,6 +215,27 @@ describe("trening og Strava-samtykke", () => {
     await expect(asUser(db, delt, (q) => q("insert into task_completions (task_id, user_id, source, periods) values ($1, $2, 'manual', 99)", [manual, delt])))
       .rejects.toThrow(/task_completions_periods_valid/);
   });
+
+  it("når arrangøren flytter datoene på en sidequest, regnes poengene ut på nytt", async () => {
+    const { sq, task } = await asUser(db, arr, async (q) => {
+      const sq = (await q("insert into sidequests (trip_id, title, starts_on) values ($1, 'Starter senere', '2026-12-28') returning id", [trip])).rows[0].id as string;
+      const task = (await q("insert into sidequest_tasks (sidequest_id, title, rule, criteria) values ($1, 'Gå på ski', 'workout', '{\"sports\":[\"NordicSki\"]}') returning id", [sq])).rows[0].id as string;
+      return { sq, task };
+    });
+    await asUser(db, delt, (q) => q("insert into workouts (user_id, source, sport_type, distance_m, started_at) values ($1, 'manual', 'NordicSki', 8000, '2026-12-25T10:00:00Z')", [delt]));
+    const done = async () => (await db.admin.query("select user_id from task_completions where task_id = $1", [task])).rows.map((r) => r.user_id);
+    const flytt = (user: string, from: string, to: string | null) =>
+      asUser(db, user, async (q) => (await q("update sidequests set starts_on = $2, ends_on = $3 where id = $1", [sq, from, to])).rowCount);
+
+    expect(await done()).toEqual([]);
+    expect(await flytt(arr, "2026-12-25", null)).toBe(1);
+    expect(await done()).toEqual([delt]);
+    expect(await flytt(arr, "2026-12-20", "2026-12-24")).toBe(1);
+    expect(await done()).toEqual([]);
+    // En deltaker treffer ingen rader, så datoene står.
+    expect(await flytt(delt, "2026-12-25", null)).toBe(0);
+    expect(await done()).toEqual([]);
+  });
 });
 
 describe("kontosletting", () => {

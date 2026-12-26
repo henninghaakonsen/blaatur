@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardTotal, isActive, sidequestEnd, sortBoard, usesWorkouts } from "./sidequests";
+import { boardTotal, checkSidequestDates, isActive, sidequestEnd, sortBoard, usesWorkouts } from "./sidequests";
 
 describe("sidequestEnd", () => {
   it("bruker egen sluttdato når den finnes", () => {
@@ -7,6 +7,26 @@ describe("sidequestEnd", () => {
   });
   it("varer ellers til dagen før turen", () => {
     expect(sidequestEnd({ ends_on: null }, "2027-09-16")).toBe("2027-09-15");
+  });
+});
+
+describe("checkSidequestDates (endre start og slutt)", () => {
+  const trip = "2027-09-16";
+  it("godtar en periode, også på én dag", () => {
+    expect(checkSidequestDates("2026-12-25", "2027-06-01", trip)).toBeNull();
+    expect(checkSidequestDates("2026-12-25", "2026-12-25", trip)).toBeNull();
+  });
+  it("godtar tom sluttdato når den starter før turen", () => {
+    expect(checkSidequestDates("2027-09-15", null, trip)).toBeNull();
+    expect(checkSidequestDates("2027-09-16", null, trip)).toMatch(/før turen/);
+  });
+  it("avviser slutt før start", () => {
+    expect(checkSidequestDates("2027-02-01", "2027-01-31", trip)).toMatch(/Sluttdatoen/);
+  });
+  it("avviser manglende og ugyldige datoer", () => {
+    expect(checkSidequestDates(null, null, trip)).toMatch(/startdato/);
+    expect(checkSidequestDates("2027-02-31", null, trip)).toMatch(/startdato/);
+    expect(checkSidequestDates("2027-02-01", "tull", trip)).toMatch(/sluttdato/);
   });
 });
 
