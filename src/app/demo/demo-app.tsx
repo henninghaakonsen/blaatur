@@ -55,7 +55,7 @@ export function DemoApp() {
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: "oversikt", label: "Reisen", icon: "🧭" },
     ...(!isOrg ? [{ id: "program" as Tab, label: "Program", icon: "📍" }] : []),
-    { id: "sidequests", label: "Sidequests", icon: "🚩" },
+    { id: "sidequests", label: "Oppgaver", icon: "🚩" },
     ...(isOrg ? [{ id: "plan" as Tab, label: "Plan", icon: "🗺️" }] : []),
     { id: "pakkeliste", label: "Pakking", icon: "🎒" },
     { id: "gjengen", label: "Gjengen", icon: "👥" },
@@ -330,7 +330,7 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
   const [form, setForm] = useState(false);
   return (
     <>
-      <PageTitle title="Sidequests" sub="Utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser du av selv, andre løses av treningsøkter." />
+      <PageTitle title="Oppgaver" sub="Utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser du av selv, andre løses av treningsøkter." />
       {s.sidequests.filter((x) => isOrg || x.published).map((sq) => {
         const tasks = s.tasks.filter((t) => t.sidequestId === sq.id);
         const done = tasks.filter((t) => taskDone(s, t, me, sq)).length;
@@ -355,16 +355,16 @@ function SidequestList({ s, isOrg, me, open, update }: { s: DemoState; isOrg: bo
       })}
       {isOrg && (form ? (
         <div className="card">
-          <h2 className="h2 mb-3">Ny sidequest</h2>
+          <h2 className="h2 mb-3">Ny gruppe</h2>
           <SidequestForm submitLabel="Opprett" cancel={() => setForm(false)} save={(sq) => {
-            update((d) => { const n = { ...d, sidequests: [...d.sidequests, sq] }; return sq.published ? notify(n, sq.emoji, `Ny sidequest: ${sq.title}`) : n; });
+            update((d) => { const n = { ...d, sidequests: [...d.sidequests, sq] }; return sq.published ? notify(n, sq.emoji, `Ny gruppe: ${sq.title}`) : n; });
             setForm(false); open(sq.id);
           }} />
         </div>
       ) : (
         <button onClick={() => setForm(true)} className="card card-link flex items-center gap-3 text-left">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-sun-300/60 text-xl">+</span>
-          <span className="h2">Ny sidequest</span>
+          <span className="h2">Ny gruppe</span>
         </button>
       ))}
     </>
@@ -408,7 +408,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
 
   return (
     <>
-      <button onClick={back} className="-mb-4 -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-fjord-700"><Chevron direction="left" /> Alle sidequests</button>
+      <button onClick={back} className="-mb-4 -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-fjord-700"><Chevron direction="left" /> Alle oppgaver</button>
       <section className="card">
         <div className="flex items-center gap-4">
           <ProgressRing value={tasks.filter((t) => taskDone(s, t, me, sq)).length} max={tasks.length}>{sq.emoji}</ProgressRing>
@@ -420,7 +420,7 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
         {isOrg && (
           <div className="mt-3 flex items-center justify-between gap-2">
             <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input type="checkbox" checked={sq.published} onChange={(e) => { const on = e.target.checked; update((d) => { const n = { ...d, sidequests: d.sidequests.map((x) => x.id === sq.id ? { ...x, published: on } : x) }; return on ? notify(n, sq.emoji, `Ny sidequest: ${sq.title}`) : n; }); }} />
+              <input type="checkbox" checked={sq.published} onChange={(e) => { const on = e.target.checked; update((d) => { const n = { ...d, sidequests: d.sidequests.map((x) => x.id === sq.id ? { ...x, published: on } : x) }; return on ? notify(n, sq.emoji, `Ny gruppe: ${sq.title}`) : n; }); }} />
               Synlig for deltakerne
             </label>
             <button onClick={() => setEditing(true)} className="btn-ghost">✏️ Rediger</button>
@@ -428,9 +428,9 @@ function SidequestPage({ s, sq, isOrg, me, update, back, setToast }: {
         )}
       </section>
       {editing && (
-        <Sheet title="Rediger sidequest" close={() => setEditing(false)}>
+        <Sheet title="Endre gruppe" close={() => setEditing(false)}>
           <SidequestForm initial={sq} submitLabel="Lagre" cancel={() => setEditing(false)}
-            save={(x) => { update((d) => ({ ...d, sidequests: d.sidequests.map((y) => y.id === x.id ? x : y) })); setEditing(false); setToast("✓ Sidequesten er oppdatert"); }}
+            save={(x) => { update((d) => ({ ...d, sidequests: d.sidequests.map((y) => y.id === x.id ? x : y) })); setEditing(false); setToast("✓ Gruppen er oppdatert"); }}
             remove={() => {
               if (!confirm(`Slette «${sq.title}» med alle oppgavene?`)) return;
               const ids = new Set(s.tasks.filter((t) => t.sidequestId === sq.id).map((t) => t.id));
@@ -652,7 +652,7 @@ function TaskForm({ sidequestId, initial, save, cancel, remove, submitLabel }: {
             <button type="button" onClick={() => setSource("workout")} className={`seg ${source === "workout" ? "bg-fjord-600 text-white" : "text-slate-600"}`}>Økter fra Strava teller</button>
             <button type="button" onClick={() => setSource("manual")} className={`seg ${source === "manual" ? "bg-fjord-600 text-white" : "text-slate-600"}`}>Kryss av hver gang</button>
           </div>
-          <p className="text-xs text-slate-600">Poengene gis for hver {"uke/måned"} deltakeren klarer målet, så lenge sidequesten varer.</p>
+          <p className="text-xs text-slate-600">Poengene gis for hver {"uke/måned"} deltakeren klarer målet, så lenge gruppen varer.</p>
         </>
       )}
       {showWorkout && (
@@ -727,7 +727,7 @@ function SidequestForm({ initial, save, cancel, remove, submitLabel }: { initial
         <label className="block"><span className="label">Fra</span><input type="date" name="starts_on" required defaultValue={initial?.starts_on ?? new Date().toISOString().slice(0, 10)} className="input min-w-0" /></label>
         <label className="block"><span className="label">Til</span><input type="date" name="ends_on" required defaultValue={initial?.ends_on ?? "2027-09-15"} className="input min-w-0" /></label>
       </div>
-      <p className="text-xs text-slate-600">Oppgavene legger du til etterpå. Løses en oppgave av treningsøkter, får sidequesten også km-liste og økter.</p>
+      <p className="text-xs text-slate-600">Oppgavene legger du til etterpå. Løses en oppgave av treningsøkter, får gruppen også km-liste og økter.</p>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="published" defaultChecked={initial?.published ?? true} /> Synlig for deltakerne</label>
       <FormButtons submitLabel={submitLabel} cancel={cancel} remove={remove} />
     </form>

@@ -19,7 +19,7 @@ Turen er hovedsaken. Arrangørene kan legge til **oppgaver** med poeng fram mot 
 En oppgave står alene, med egne datoer og egen synlighet, eller hører til en **gruppe**. Gruppen bestemmer da datoer og synlighet for
 alle oppgavene sine, og har egen poengliste. Den samlede poenglista for turen ligger under Oppgaver → Poeng.
 I databasen og adressene heter en gruppe `sidequest`: `sidequest_tasks.sidequest_id` er tom for enkeltoppgaver (`0011_enkeltoppgaver.sql`).
-Demoen viser fortsatt den gamle inndelingen, der alle oppgaver ligger i en sidequest.
+Demoen viser fortsatt den gamle inndelingen, der alle oppgaver ligger i en gruppe.
 
 En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening** (f.eks. «løp 10 km på én tur» eller
 «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn (trigger på `workouts`). Finnes det treningsoppgaver,
