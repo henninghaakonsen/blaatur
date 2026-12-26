@@ -291,6 +291,7 @@ function Overview({ s, update, setToast, isOrg, me, openSq, go, openPlace }: { s
       {revealed && <RevealCard s={s} />}
       <JourneyTimeline
         journey={journey}
+        today={osloToday(now)}
         destination={revealed || isOrg ? s.destination.name : undefined}
         packCount={s.packing.filter((p) => isOrg || p.revealed).length}
         action={(stop) => {

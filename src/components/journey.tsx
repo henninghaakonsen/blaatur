@@ -39,12 +39,12 @@ const DOTS: Record<Marker, string> = {
   upcoming: "mt-1 h-3.5 w-3.5 border-[3px] border-fjord-600 bg-white",
 };
 
-function Stop({ label, marker, last = false, paid = false, children }: { label: string; marker: Marker; last?: boolean; paid?: boolean; children: ReactNode }) {
+function Stop({ label, marker, last = false, done = false, children }: { label: string; marker: Marker; last?: boolean; done?: boolean; children: ReactNode }) {
   return (
     <li className="flex gap-3">
       <span className="w-14 shrink-0 whitespace-nowrap text-right text-[13px] font-semibold leading-[22px] text-slate-600">{label}</span>
       <span aria-hidden className="flex w-[22px] shrink-0 flex-col items-center">
-        {paid
+        {done
           ? <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><CheckIcon className="h-3.5 w-3.5" /></span>
           : <span className={`shrink-0 rounded-full ${DOTS[marker]}`} />}
         {!last && <span className={`mt-1 w-0 flex-1 border-l-[3px] ${marker === "past" ? "border-fjord-600" : "border-dashed border-fjord-300"}`} />}
@@ -54,11 +54,13 @@ function Stop({ label, marker, last = false, paid = false, children }: { label: 
   );
 }
 
+const isDone = (s: JourneyStop) => (s.kind === "payment" && s.status === "paid") || (s.kind === "task" && s.task.done);
 const shortDate = (date: string) => fmtDate(date, { day: "numeric", month: "short" });
 
 export type JourneyProps = {
   journey: Journey;
-  /** Det som skjer nå: sidequests, neste programpunkt og lignende. */
+  today: string;
+  /** Det som gjelder i dag. Uten innhold vises neste punkt på tidslinjen. */
   now: ReactNode;
   /** Hvor turen går, når det er avslørt. */
   destination?: string;
@@ -67,13 +69,13 @@ export type JourneyProps = {
   action?: (stop: JourneyStop) => ReactNode;
 };
 
-export function JourneyTimeline({ journey, now, destination, packCount, action }: JourneyProps) {
+export function JourneyTimeline({ journey, today, now, destination, packCount, action }: JourneyProps) {
   const { past, overdue, upcoming } = journey;
   const folded = foldedCount(past);
   const older = past.slice(0, folded);
   const newestHint = past.findLast((s) => s.kind === "hint")?.key;
   const stop = (s: JourneyStop, marker: Marker, last = false) => (
-    <Stop key={s.key} label={shortDate(s.date)} marker={marker} last={last} paid={s.kind === "payment" && s.status === "paid"}>
+    <Stop key={s.key} label={shortDate(s.date)} marker={marker} last={last} done={isDone(s)}>
       <StopBody stop={s} marker={marker} highlight={s.key === newestHint} destination={destination} packCount={packCount} action={action?.(s)} />
     </Stop>
   );
@@ -92,13 +94,21 @@ export function JourneyTimeline({ journey, now, destination, packCount, action }
           <div className="flex flex-col gap-3">
             <h3 className="sr-only">Dette kan du gjøre nå</h3>
             {overdue.map((s) => <StopBody key={s.key} stop={s} marker="now" packCount={packCount} action={action?.(s)} />)}
-            {now}
+            {now || (overdue.length === 0 && <p className="text-[15px]">{nextUp(upcoming.find((s) => !isDone(s)), today)}</p>)}
           </div>
         </Stop>
         {upcoming.map((s, i) => stop(s, "upcoming", i === upcoming.length - 1))}
       </ol>
     </section>
   );
+}
+
+/** «Neste: Betaling 2 om 39 dager», så «I dag» aldri står tomt. */
+function nextUp(stop: JourneyStop | undefined, today: string) {
+  if (!stop) return "Ingenting mer på planen.";
+  const title = stop.kind === "payment" ? stop.installment.title : describe(stop, 0, undefined, false).title;
+  const days = daysBetween(today, stop.date);
+  return `Neste: ${title} ${days === 0 ? "i dag" : days === 1 ? "i morgen" : `om ${days} dager`}`;
 }
 
 function StopBody({ stop: s, marker, highlight = false, destination, packCount, action }: {
@@ -120,8 +130,9 @@ function StopBody({ stop: s, marker, highlight = false, destination, packCount, 
   return (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <p className={s.kind === "departure" ? "font-display text-xl font-bold leading-[22px]" : "font-semibold leading-[22px]"}>{title}</p>
+        <p className={s.kind === "departure" ? "font-display text-xl font-bold leading-[22px]" : "break-words font-semibold leading-[22px]"}>{title}</p>
         <p className="text-sm text-slate-600">{sub}</p>
+        {s.kind === "task" && s.task.hidden && <span className="chip mt-1.5 bg-slate-100 text-slate-600">Skjult</span>}
       </div>
       {action}
     </div>
@@ -146,6 +157,8 @@ function describe(s: Exclude<JourneyStop, { kind: "payment" }>, packCount: numbe
   switch (s.kind) {
     case "hint":
       return { title: s.planned ? `Planlagt hint, kl. ${new Date(s.hint.publish_at).toLocaleTimeString("nb-NO", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit" })}` : "Hint", sub: "" };
+    case "task":
+      return { title: s.task.title, sub: s.task.sub };
     case "pack":
       return { title: "Pakk sekken", sub: packCount === 0 ? "Listen er tom foreløpig" : `${packCount} ting på listen så langt` };
     case "departure":

@@ -9,7 +9,7 @@ const render = (due_on: string, paid: boolean) => {
     now: new Date("2026-12-26T11:00:00Z"), trip: { starts_on: "2027-09-16", ends_on: "2027-09-19" }, hints: [],
     installments: [{ id: "x", title: "Depositum", amount_kr: 500, due_on }], paid: new Set(paid ? ["x"] : []),
   });
-  return renderToStaticMarkup(createElement(JourneyTimeline, { journey, now: null, packCount: 0 })).replace(/<[^>]+>/g, "");
+  return renderToStaticMarkup(createElement(JourneyTimeline, { journey, today: "2026-12-26", now: null, packCount: 0 })).replace(/<[^>]+>/g, "");
 };
 
 describe("betalinger på tidslinjen viser status med ord", () => {
@@ -21,4 +21,9 @@ describe("betalinger på tidslinjen viser status med ord", () => {
   ])("%s", (_navn, due, paid, expected) => {
     expect(render(due, paid)).toContain(expected);
   });
+});
+
+test("«I dag» viser neste punkt når det ikke er noe annet å vise", () => {
+  expect(render("2027-02-15", false)).toContain("Neste: Depositum om 51 dager");
+  expect(render("2027-02-15", true)).toContain("Neste: Pakk sekken om 263 dager");
 });

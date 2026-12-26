@@ -37,6 +37,13 @@ describe("buildJourney", () => {
     expect(j.past[0].date).toBe("2026-12-06");
   });
 
+  test("oppgaver med dato sorteres inn blant de andre stoppene", () => {
+    const task = (id: string, date: string) => ({ id, date, href: "/", title: id, sub: "", done: false, hidden: false });
+    const j = buildJourney({ now, trip, hints: [], installments: [pay("d", "2027-01-15")], tasks: [task("ny", "2027-05-05"), task("gammel", "2026-12-20")] });
+    expect(keys(j.past)).toEqual(["task-gammel"]);
+    expect(keys(j.upcoming)).toEqual(["payment-d", "task-ny", "pack", "departure", "home"]);
+  });
+
   test("etter turen gjenstår ingenting, og pakkingen er borte", () => {
     const j = buildJourney({ now: new Date("2027-09-20T10:00:00Z"), trip, hints: [] });
     expect(keys(j.past)).toEqual(["departure", "home"]);

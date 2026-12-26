@@ -6,9 +6,12 @@ import { buildJourney, type JourneyStop, tripPhase } from "@/lib/journey";
 import { notifyDueHints } from "@/lib/push";
 import { Countdown, JourneyTimeline } from "@/components/journey";
 import { CheckIcon } from "@/components/payment-status";
-import { Chevron, ProgressRing } from "@/components/ui";
-import type { Completion, Task } from "@/lib/sidequests";
-import { summarizeTasks } from "@/lib/weekly-progress";
+import { OngoingPanel } from "@/components/ongoing-panel";
+import { Chevron } from "@/components/ui";
+import { MAX_WEEKS, splitTasks, type GroupSummary, type SingleTask } from "@/lib/ongoing";
+import type { Completion } from "@/lib/sidequests";
+import type { SimpleWorkout } from "@/lib/task-rules";
+import { weeksHistoryStart } from "@/lib/weekly-progress";
 import { osloToday, type Installment } from "@/lib/payments";
 
 export default function TripPage(props: PageProps<"/tur/[id]">) {
@@ -22,27 +25,36 @@ export default function TripPage(props: PageProps<"/tur/[id]">) {
 async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
+  const now = new Date();
+  const today = osloToday(now);
   // Alt hentes samtidig. RLS gir deltakere bare publiserte hint og avslørte ting på pakkelisten.
   // Betaling nås fra tidslinjen og ikke fra bunnmenyen, som er full på smale skjermer.
-  const [{ trip, isOrganizer }, { data: hints }, { data: groups }, { data: single }, { count: packCount }, { data: installments }, { data: myPayments, error: paymentsError }, { data: mine }] = await Promise.all([
+  const [{ trip, isOrganizer }, { data: hints }, { data: groups }, { data: single }, { count: packCount }, { data: installments }, { data: myPayments, error: paymentsError }, { data: mine }, { data: workouts }] = await Promise.all([
     getTripContext(id),
     supabase.from("hints").select("id, body, publish_at").eq("trip_id", id),
-    supabase.from("sidequests").select("id, title, emoji, published, sidequest_tasks(id, points, criteria)").eq("trip_id", id).order("sort").order("created_at")
-      .returns<TaskGroup[]>(),
-    supabase.from("sidequest_tasks").select("id, points, criteria").eq("trip_id", id).is("sidequest_id", null).eq("published", true).returns<TaskSummary[]>(),
+    supabase.from("sidequests").select("id, title, emoji, published, starts_on, ends_on, sidequest_tasks(id, points, criteria)").eq("trip_id", id).order("sort").order("created_at")
+      .returns<GroupSummary[]>(),
+    supabase.from("sidequest_tasks").select("id, title, points, criteria, starts_on, ends_on").eq("trip_id", id).is("sidequest_id", null).eq("published", true)
+      .order("sort").order("created_at").returns<SingleTask[]>(),
     supabase.from("packing_items").select("id", { count: "exact", head: true }).eq("trip_id", id),
     supabase.from("payment_installments").select("id, title, amount_kr, due_on").eq("trip_id", id).order("due_on").order("created_at").returns<Installment[]>(),
     supabase.from("installment_payments").select("installment_id").eq("user_id", user.id),
     supabase.from("task_completions").select("task_id, periods").eq("user_id", user.id).returns<Pick<Completion, "task_id" | "periods">[]>(),
+    // Egne økter, så ukene som er klart kan vises. Nyeste først, så det er de eldste som faller ut hvis svaret blir kuttet.
+    supabase.from("workouts").select("sport_type, distance_m, moving_time_s, started_at").eq("user_id", user.id)
+      .gte("started_at", `${weeksHistoryStart(today, MAX_WEEKS)}T00:00:00+02:00`).order("started_at", { ascending: false }).returns<SimpleWorkout[]>(),
   ]);
   // Sender varsler for planlagte hint som har passert tidspunktet (i tillegg til cron). Først etter at medlemskapet er bekreftet.
   after(() => notifyDueHints().catch(() => {}));
   const paid = new Set((myPayments ?? []).map((p) => p.installment_id as string));
-  const now = new Date();
-  const today = osloToday(now);
   const phase = tripPhase(trip, today);
+  const { ongoing, stops } = splitTasks({
+    base: `/tur/${id}/sidequests`, groups: groups ?? [], single: single ?? [], completions: mine ?? [], workouts: workouts ?? [], today, tripStartsOn: trip.starts_on,
+  });
+  const noHints = phase === "before" && !(hints ?? []).some((h) => new Date(h.publish_at) <= now);
+  const showBudget = isOrganizer && !paymentsError;
   const journey = buildJourney({
-    now, trip, hints: hints ?? [], paid,
+    now, trip, tasks: stops, hints: hints ?? [], paid,
     installments: paymentsError ? [] : installments ?? [],
   });
 
@@ -52,45 +64,26 @@ async function Overview({ params }: { params: PageProps<"/tur/[id]">["params"] }
         <p className="mb-2 break-words font-semibold text-slate-600">{trip.name}</p>
         <Countdown today={today} trip={trip} />
       </div>
+      {ongoing.length > 0 && <OngoingPanel items={ongoing} />}
       <JourneyTimeline
         journey={journey}
+        today={today}
         packCount={packCount ?? 0}
         action={(stop) => <StopLink stop={stop} tripId={id} isOrganizer={isOrganizer} />}
-        now={
+        now={(noHints || showBudget) && (
           <>
-            {!journey.past.some((s) => s.kind === "hint") && phase === "before" && (
+            {noHints && (
               <p className="text-[15px]">Ingen hint ennå. <Link href="/profil" className="font-semibold text-fjord-600 underline">Slå på varsler</Link>, så får du beskjed når det kommer.</p>
             )}
-            {!!single?.length && <TasksRow href={`/tur/${id}/sidequests`} emoji="🚩" title={groups?.length ? "Enkeltoppgaver" : "Oppgaver"} tasks={single} completions={mine ?? []} />}
-            {(groups ?? []).map((g) => <TasksRow key={g.id} href={`/tur/${id}/sidequests/${g.id}`} emoji={g.emoji} title={g.title} hidden={!g.published} tasks={g.sidequest_tasks} completions={mine ?? []} />)}
-            {isOrganizer && !paymentsError && (
+            {showBudget && (
               <Link href={`/tur/${id}/betaling`} className="panel card-link flex min-h-14 items-center gap-3 px-4 font-semibold">
                 <span className="flex-1">Budsjett og betaling</span><Chevron className="text-slate-600" />
               </Link>
             )}
           </>
-        }
+        )}
       />
     </>
-  );
-}
-
-type TaskSummary = Pick<Task, "id" | "points" | "criteria">;
-type TaskGroup = { id: string; title: string; emoji: string; published: boolean; sidequest_tasks: TaskSummary[] };
-
-function TasksRow({ href, emoji, title, hidden = false, tasks, completions }: {
-  href: string; emoji: string; title: string; hidden?: boolean; tasks: TaskSummary[]; completions: Pick<Completion, "task_id" | "periods">[];
-}) {
-  const summary = summarizeTasks(tasks, completions);
-  return (
-    <Link href={href} className="panel card-link flex items-center gap-3 px-4 py-3">
-      <ProgressRing value={summary.done} max={summary.total}>{emoji}</ProgressRing>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}{hidden && <span className="chip ml-2 bg-slate-100 text-slate-600">Skjult</span>}</span>
-        <span className="muted block">{summary.text}</span>
-      </span>
-      <Chevron className="text-slate-600" />
-    </Link>
   );
 }
 
@@ -108,6 +101,7 @@ function StopLink({ stop, tripId, isOrganizer }: { stop: JourneyStop; tripId: st
     const urgent = stop.status === "overdue" || stop.status === "soon";
     return <Link href={`${base}/betaling`} className={urgent ? "btn min-h-11 py-2" : "btn-ghost"}>Betal<span className="sr-only"> {stop.installment.title}</span></Link>;
   }
+  if (stop.kind === "task") return <Link href={stop.task.href} className="btn-ghost">Se<span className="sr-only"> {stop.task.title}</span></Link>;
   if (stop.kind === "pack") return <Link href={`${base}/pakkeliste`} className="btn-ghost">Se listen</Link>;
   if (!isOrganizer) return null;
   if (stop.kind === "hint" && stop.planned) return <Link href={`${base}/hint`} className="btn-ghost">Endre</Link>;

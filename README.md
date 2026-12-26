@@ -21,6 +21,9 @@ alle oppgavene sine, og har egen poengliste. Den samlede poenglista for turen li
 I databasen og adressene heter en gruppe `sidequest`: `sidequest_tasks.sidequest_id` er tom for enkeltoppgaver (`0011_enkeltoppgaver.sql`).
 Demoen viser fortsatt den gamle inndelingen, der alle oppgaver ligger i en gruppe.
 
+På Reisen ligger grupper og ukesmål som pågår, øverst i «Pågår nå», med ringen for uka og én strek per uke i perioden. Enkeltoppgaver med
+egen frist, og det som ikke har startet eller er over, er punkter på tidslinjen (`src/lib/ongoing.ts`). Enkeltoppgaver uten frist samles i én rad.
+
 En oppgave løses enten ved at man krysser av selv, eller **automatisk fra trening** (f.eks. «løp 10 km på én tur» eller
 «3 økter på én uke»). Det sjekkes i databasen hver gang en økt kommer inn (trigger på `workouts`). Finnes det treningsoppgaver,
 vises også km-liste og økter.

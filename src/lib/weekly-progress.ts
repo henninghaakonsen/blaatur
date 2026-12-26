@@ -14,9 +14,16 @@ export type WeeklyProgress = {
   current: { met: boolean; share: number; goals: WeekGoal[]; daysLeft: number } | null;
 };
 
+/** «95 av 150 min». Rundes ned, så «150 av 150» aldri vises før målet er nådd. */
+export const goalText = (g: WeekGoal) => {
+  const value = g.unit === "km" ? Math.floor(g.value * 10) / 10 : Math.floor(g.value);
+  const unit = g.unit === "økter" && g.target === 1 ? "økt" : g.unit;
+  return `${value.toLocaleString("nb-NO")} av ${g.target.toLocaleString("nb-NO")} ${unit}`;
+};
+
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
-const addDays = (date: string, days: number) => new Date(utc(date).getTime() + days * DAY_MS).toISOString().slice(0, 10);
-const daysBetween = (from: string, to: string) => Math.round((utc(to).getTime() - utc(from).getTime()) / DAY_MS);
+export const addDays = (date: string, days: number) => new Date(utc(date).getTime() + days * DAY_MS).toISOString().slice(0, 10);
+export const daysBetween = (from: string, to: string) => Math.round((utc(to).getTime() - utc(from).getTime()) / DAY_MS);
 
 export const mondayOf = (date: string) => addDays(date, -((utc(date).getUTCDay() + 6) % 7));
 
@@ -27,7 +34,7 @@ export function isoWeekNumber(date: string) {
 }
 
 /** Mandagen i den eldste uka som vises. Eldre økter trengs ikke. */
-export const weeksHistoryStart = (today: string) => addDays(mondayOf(today), -7 * (WEEKS_SHOWN - 1));
+export const weeksHistoryStart = (today: string, shown = WEEKS_SHOWN) => addDays(mondayOf(today), -7 * (shown - 1));
 
 function weekGoals(c: WorkoutCriteria, workouts: SimpleWorkout[]): WeekGoal[] {
   const sum = (key: "distance_m" | "moving_time_s") => workouts.reduce((total, w) => total + Number(w[key]), 0);
@@ -41,14 +48,14 @@ function weekGoals(c: WorkoutCriteria, workouts: SimpleWorkout[]): WeekGoal[] {
 
 const isMet = (goals: WeekGoal[]) => goals.every((g) => g.value >= g.target);
 
-export function weeklyProgress(c: WorkoutCriteria, workouts: SimpleWorkout[], from: string, to: string, today: string): WeeklyProgress {
+export function weeklyProgress(c: WorkoutCriteria, workouts: SimpleWorkout[], from: string, to: string, today: string, shown = WEEKS_SHOWN): WeeklyProgress {
   const dated = workouts
     .map((w) => ({ w, date: osloToday(new Date(w.started_at)) }))
     .filter(({ w, date }) => date >= from && date <= to && qualifies(c, w));
   const goalsFor = (monday: string) => weekGoals(c, dated.filter((d) => mondayOf(d.date) === monday).map((d) => d.w));
 
   const last = today < to ? today : to;
-  const weeks = Array.from({ length: WEEKS_SHOWN }, (_, i) => addDays(weeksHistoryStart(today), 7 * i))
+  const weeks = Array.from({ length: shown }, (_, i) => addDays(weeksHistoryStart(today, shown), 7 * i))
     .filter((monday) => from <= last && monday >= mondayOf(from) && monday <= mondayOf(last))
     .map((monday) => ({ monday, number: isoWeekNumber(monday), met: isMet(goalsFor(monday)) }));
   if (today < from || today > to) return { weeks, current: null };
