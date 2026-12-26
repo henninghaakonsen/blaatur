@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
 import { OrganizerOnly } from "@/components/organizer-only";
+import { PlanTabs } from "../plan-tabs";
 import { fmtDate } from "@/lib/util";
 import { addPlanItem, deletePlanItem } from "../actions";
 
 const KINDS: Record<string, string> = { plan: "📌 Plan", aktivitet: "🧗 Aktivitet", transport: "🚌 Transport", mat: "🍽️ Mat", overnatting: "🛏️ Overnatting" };
 
 export default function PlanPage(props: PageProps<"/tur/[id]/plan">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Plan params={props.params} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><Plan params={props.params} /></Suspense>;
 }
 
 type Item = { id: string; day: string; starts_at: string | null; kind: string; title: string; description: string | null; location: string | null };
@@ -30,14 +31,12 @@ async function Plan({ params }: { params: PageProps<"/tur/[id]/plan">["params"] 
 
   return (
     <>
-      <p className="flex items-start gap-2 rounded-2xl bg-[#fff1c7] px-4 py-3 text-sm text-fjord-950">
-        <span>🔒</span><span>Kun arrangører ser planen. Deltakerne får bare det dere publiserer som hint eller avslører i pakkelisten.</span>
-      </p>
+      <PlanTabs tripId={id} active="plan" />
       {allDays.map((day) => (
         <section key={day} className="card">
           <div className="mb-2 flex items-baseline gap-2">
             <span className="eyebrow text-fjord-700">Dag {allDays.indexOf(day) + 1}</span>
-            <h2 className="h2 capitalize">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2>
+            <h2 className="h2 first-letter:uppercase">{fmtDate(day, { weekday: "long", day: "numeric", month: "long" })}</h2>
           </div>
           <ul className="relative flex flex-col before:absolute before:bottom-4 before:left-[4.2rem] before:top-4 before:w-px before:bg-fjord-100">
             {(byDay.get(day) ?? []).map((it) => (

@@ -7,7 +7,7 @@ import { confirmed, deletionBlockers, DELETE_CONFIRM_WORD } from "@/lib/account-
 import { createAdminClient, getSessionUser, getUser } from "@/lib/supabase/server";
 import { PushToggle } from "@/components/push-toggle";
 import { PoweredByStrava } from "@/components/strava";
-import { Mountains } from "@/components/ui";
+import { BACK_LINK, Chevron, PageTitle, TopBar } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
 import { InstallBanner } from "@/components/install-guide";
 import { fmtDate } from "@/lib/util";
@@ -51,15 +51,10 @@ async function setShareStrava(share: boolean) {
 export default function ProfilePage(props: PageProps<"/profil">) {
   return (
     <div className="min-h-full pb-28">
-      <header className="relative overflow-hidden bg-gradient-to-b from-fjord-950 to-fjord-800 pb-14 pt-[max(env(safe-area-inset-top),1.25rem)] text-white">
-        <Mountains className="absolute inset-x-0 bottom-0 h-16 w-full text-fjord-950" />
-        <div className="relative mx-auto max-w-xl px-4">
-          <Link href="/" className="-ml-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-fjord-200 hover:text-white"><span aria-hidden>‹</span> Alle turer</Link>
-          <h1 className="mt-5 font-display text-3xl font-bold tracking-tight">Profil og varsler</h1>
-        </div>
-      </header>
-      <main className="relative mx-auto -mt-6 flex max-w-xl flex-col gap-4 px-4">
-        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+      <TopBar maxWidth="max-w-xl" back={<Link href="/" className={BACK_LINK}><Chevron direction="left" className="text-slate-600" /> Alle turer</Link>} />
+      <main className="mx-auto flex max-w-xl flex-col gap-6 px-5 pt-3">
+        <PageTitle title="Profil og varsler" />
+        <Suspense fallback={<div className="skeleton h-40" />}>
           <Profile searchParams={props.searchParams} />
         </Suspense>
       </main>
@@ -82,7 +77,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profil">["s
 
   return (
     <>
-      {msg && <p className="rounded-2xl bg-sun-300/50 px-4 py-3 text-sm font-medium text-fjord-950">{msg}</p>}
+      {msg && <p role="status" className="rounded-3xl bg-sun-100 px-5 py-4 text-sm font-medium text-fjord-950 shadow-sm">{msg}</p>}
       <section className="card">
         <h2 className="h2 mb-3">Navn</h2>
         <form action={saveName} className="flex gap-2">

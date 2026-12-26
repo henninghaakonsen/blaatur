@@ -2,11 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getTripContext, requireUser } from "@/lib/trip";
 import { usesWorkouts, type Completion, type Sidequest, type Task } from "@/lib/sidequests";
-import { Empty } from "@/components/ui";
+import { Chevron, Empty, PageTitle, ProgressRing } from "@/components/ui";
 import { createSidequest } from "../actions";
 
 export default function SidequestsPage(props: PageProps<"/tur/[id]/sidequests">) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><List params={props.params} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><List params={props.params} /></Suspense>;
 }
 
 type SidequestWithTasks = Sidequest & { sidequest_tasks: Pick<Task, "id" | "points" | "rule">[] };
@@ -23,7 +23,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
 
   return (
     <>
-      <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser man av selv, andre løses automatisk av treningsøkter.</p>
+      <PageTitle title="Sidequests" sub="Utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser du av selv, andre løses av treningsøkter." />
       {!(sqs ?? []).length && <div className="card"><Empty icon="🚩">{isOrganizer ? "Ingen sidequests ennå. Lag den første under." : "Arrangørene har ikke laget noen sidequests ennå."}</Empty></div>}
       {(sqs ?? []).map((sq) => {
         const ts = sq.sidequest_tasks;
@@ -31,14 +31,15 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
         return (
           <Link key={sq.id} href={`/tur/${id}/sidequests/${sq.id}`} className="card card-link">
             <div className="flex items-center gap-4">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
+              <ProgressRing value={d.length} max={ts.length}>{sq.emoji}</ProgressRing>
               <div className="flex-1">
                 <p className="font-display text-xl font-bold">{sq.title}</p>
                 {sq.description && <p className="muted">{sq.description}</p>}
               </div>
+              <Chevron className="text-slate-600" />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className="chip bg-fjord-50 text-fjord-700">✓ {d.length}/{ts.length} oppgaver · {d.reduce((a, t) => a + t.points, 0)} poeng</span>
+              <span className="chip bg-fjord-50 text-fjord-700">{d.length} av {ts.length} oppgaver, {d.reduce((a, t) => a + t.points, 0)} poeng</span>
               {usesWorkouts(ts) && <span className="chip bg-[#FC5200]/10 text-[#c23d00]">⚡ Økter teller</span>}
               {!sq.published && <span className="chip bg-slate-100 text-slate-600">Skjult for deltakere</span>}
             </div>

@@ -25,7 +25,7 @@ export function InstallmentsSection({ tripId, installments, payments, people, to
       <SectionTitle title="Innbetalinger" sub={installments.length > 0 ? `${kr(collected)} av ${kr(expected)} er betalt inn` : "Ingen betalinger ennå"} />
       {expected > 0 && (
         <div className="mb-4 h-2 overflow-hidden rounded-full bg-fjord-50">
-          <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(collected / expected) * 100}%` }} />
+          <div className="h-full rounded-full bg-fjord-600" style={{ width: `${(collected / expected) * 100}%` }} />
         </div>
       )}
       <div className="flex flex-col gap-3">

@@ -7,13 +7,13 @@ import { duration, fmtDate, km, SPORT_LABELS, sportLabel } from "@/lib/util";
 import { describeCriteria, repeatsWeekly } from "@/lib/task-rules";
 import { boardTotal, boardValue, sidequestEnd, sortBoard, usesWorkouts, type BoardMetric, type Sidequest, type Task } from "@/lib/sidequests";
 import { PoweredByStrava, ViewOnStrava } from "@/components/strava";
-import { Avatar, Empty, SectionTitle, SPORT_EMOJI } from "@/components/ui";
+import { Avatar, Chevron, Empty, ProgressRing, SectionTitle, SPORT_EMOJI } from "@/components/ui";
 import { addManualWorkout, addTask, deleteSidequest, deleteTask, deleteWorkout, setSidequestPublished, toggleTask } from "../../actions";
 
 type P = PageProps<"/tur/[id]/sidequests/[sid]">;
 
 export default function SidequestPage(props: P) {
-  return <Suspense fallback={<div className="card h-40 animate-pulse" />}><Page params={props.params} searchParams={props.searchParams} /></Suspense>;
+  return <Suspense fallback={<div className="skeleton h-40" />}><Page params={props.params} searchParams={props.searchParams} /></Suspense>;
 }
 
 type Row = { user_id: string; display_name: string; avatar_url: string | null; distance_m: number; moving_time_s: number; workouts: number };
@@ -44,17 +44,18 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
   ]);
   if (!sq) notFound();
   const until = sidequestEnd(sq, trip.starts_on);
+  const doneCount = new Set((done ?? []).filter((c) => c.user_id === user.id).map((c) => c.task_id)).size;
 
   return (
     <>
-      <Link href={`/tur/${id}/sidequests`} className="min-h-11 inline-flex items-center self-start rounded-full bg-white px-4 ring-1 ring-fjord-100 text-sm font-semibold text-fjord-700 shadow-sm">‹ Alle sidequests</Link>
+      <Link href={`/tur/${id}/sidequests`} className="-mb-4 -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-fjord-700"><Chevron direction="left" /> Alle sidequests</Link>
       <section className="card">
         <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fjord-500 to-fjord-800 text-3xl">{sq.emoji}</span>
+          <ProgressRing value={doneCount} max={(tasks ?? []).length}>{sq.emoji}</ProgressRing>
           <div className="flex-1">
-            <h2 className="font-display text-2xl font-bold">{sq.title}</h2>
+            <h1 className="h1">{sq.title}</h1>
             {sq.description && <p className="muted">{sq.description}</p>}
-            <p className="mt-1 text-xs text-slate-600">{fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
+            <p className="muted">{doneCount} av {(tasks ?? []).length} oppgaver, {fmtDate(sq.starts_on, { day: "numeric", month: "short" })} – {fmtDate(until, { day: "numeric", month: "short", year: "numeric" })}</p>
           </div>
         </div>
         {isOrganizer && (
@@ -69,23 +70,23 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
 
       <section className="card">
         <SectionTitle title="Oppgaver" sub={(tasks ?? []).some((t) => t.rule === "workout") ? "⚡-oppgaver løses automatisk av treningsøkter, fra Strava eller registrert her" : undefined} />
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col divide-y divide-fjord-100">
           {(tasks ?? []).map((t) => {
             const mine = (done ?? []).find((c) => c.task_id === t.id && c.user_id === user.id);
             const others = (done ?? []).filter((c) => c.task_id === t.id && c.user_id !== user.id);
-            const box = `mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm font-bold ${mine ? "bg-emerald-500 text-white" : "bg-white ring-2 ring-fjord-200"}`;
+            const box = `mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${mine ? "bg-fjord-600 text-white" : "bg-white ring-2 ring-inset ring-slate-400"}`;
             return (
-              <li key={t.id} className={`flex items-start gap-3 rounded-2xl p-3 ${mine ? "bg-emerald-50" : "bg-fjord-50"}`}>
+              <li key={t.id} className="flex items-start gap-3 py-3.5">
                 {t.rule === "manual" ? (
                   <form action={toggleTask.bind(null, t.id, !!mine)}><button className={box} aria-label={mine ? "Angre" : "Kryss av"}>{mine ? "✓" : ""}</button></form>
                 ) : (
                   <span className={box}>{mine ? "✓" : "⚡"}</span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className={`font-semibold ${mine ? "text-emerald-900" : ""}`}>{t.title}</p>
+                  <p className={`font-semibold ${mine ? "text-slate-600" : ""}`}>{t.title}</p>
                   {t.description && <p className="text-sm text-slate-700">{t.description}</p>}
                   <p className="text-xs text-slate-600">{t.rule === "workout" ? `⚡ Løses automatisk: ${describeCriteria(t.criteria)}` : "Kryss av selv når du har gjort det"}</p>
-                  {mine && repeatsWeekly(t.criteria) && <p className="text-xs font-semibold text-emerald-800">Klart {mine.periods} {mine.periods === 1 ? "uke" : "uker"} · {mine.periods * t.points}p</p>}
+                  {mine && repeatsWeekly(t.criteria) && <p className="text-xs font-semibold text-fjord-700">Klart {mine.periods} {mine.periods === 1 ? "uke" : "uker"} · {mine.periods * t.points}p</p>}
                   {others.length > 0 && (
                     <div className="mt-1.5 flex items-center gap-1">
                       <div className="flex -space-x-2">{others.slice(0, 5).map((c) => <Avatar key={c.user_id} name={c.profiles.display_name} url={c.profiles.avatar_url} size={22} />)}</div>
@@ -93,7 +94,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
                     </div>
                   )}
                 </div>
-                <span className="chip bg-white text-fjord-700">{t.points}p</span>
+                <span className="pt-1 text-sm font-semibold text-slate-600">{t.points} p</span>
                 {isOrganizer && <form action={deleteTask.bind(null, t.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>}
               </li>
             );
@@ -150,7 +151,7 @@ async function Page({ params, searchParams }: { params: P["params"]; searchParam
       </section>
 
       {usesWorkouts(tasks ?? []) && (
-        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+        <Suspense fallback={<div className="skeleton h-40" />}>
           <Distance sq={sq} memberIds={(memberIds ?? []).map((m) => m.user_id)} period={period} metric={metric} until={until} />
         </Suspense>
       )}
@@ -218,7 +219,7 @@ async function Distance({ sq, memberIds, period, metric, until }: { sq: Sideques
                     <span className="font-display font-bold tabular-nums">{metric === "km" ? <>{km(r.distance_m)} <span className="text-xs font-medium text-slate-600">km</span></> : duration(r.moving_time_s)}</span>
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fjord-100/70">
-                    <div className="h-full rounded-full bg-gradient-to-r from-fjord-400 to-fjord-600" style={{ width: `${(value(r) / max) * 100}%` }} />
+                    <div className="h-full rounded-full bg-fjord-600" style={{ width: `${(value(r) / max) * 100}%` }} />
                   </div>
                   <p className="mt-1 text-xs text-slate-600">{r.workouts} økter · {metric === "km" ? duration(r.moving_time_s) : `${km(r.distance_m)} km`}</p>
                 </div>

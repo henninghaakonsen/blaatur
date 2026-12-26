@@ -21,7 +21,7 @@ export function MyPayments({ installments, paid, info, today, isOrganizer }: {
       {installments.length === 0 ? (
         <Empty icon="💸">{isOrganizer ? "Ingen betalinger ennå. Legg inn budsjettet under, og del det opp." : "Ingenting å betale ennå."}</Empty>
       ) : (
-        <ul className="flex flex-col divide-y divide-fjord-50">
+        <ul className="flex flex-col divide-y divide-fjord-100">
           {installments.map((i) => {
             const status = STATUS[installmentStatus(i.due_on, paid.has(i.id), today)];
             return (
