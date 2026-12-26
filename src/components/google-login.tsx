@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PendingButton, useLeaving } from "@/components/pending";
 import { NEXT_COOKIE } from "@/lib/util";
 
 // Supabase-klienten er stor og trengs bare her. Den hentes når knappen vises, ikke av alle som åpner forsiden.
@@ -22,7 +23,7 @@ function inAppBrowser(ua: string): string | null {
 
 export function GoogleLogin({ next = "/" }: { next?: string }) {
   const [inApp, setInApp] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useLeaving();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -64,12 +65,12 @@ export function GoogleLogin({ next = "/" }: { next?: string }) {
           <button type="button" onClick={copy} className="btn-ghost mt-2 bg-white">{copied ? "✅ Lenken er kopiert" : "📋 Kopier lenken"}</button>
         </div>
       )}
-      <button onClick={login} disabled={busy} className="btn w-full">
+      <PendingButton type="button" onClick={login} pending={busy} pendingLabel="Sender deg til Google …" className="btn w-full">
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
           <path fill="#fff" d="M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1a5.98 5.98 0 0 1 0-11.96c1.84 0 3.07.78 3.78 1.46l2.57-2.48C16.7 3.67 14.56 2.7 12 2.7a9.3 9.3 0 1 0 0 18.6c5.37 0 8.93-3.77 8.93-9.09 0-.61-.07-1.08-.16-1.55z" />
         </svg>
-        {busy ? "Sender deg til Google …" : "Logg inn med Google"}
-      </button>
+        Logg inn med Google
+      </PendingButton>
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
     </div>
   );

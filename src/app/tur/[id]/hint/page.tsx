@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getTripContext, requireUser } from "@/lib/trip";
+import { SubmitButton } from "@/components/pending";
 import { OrganizerOnly } from "@/components/organizer-only";
 import { PlanTabs } from "../plan-tabs";
 import { fmtDate } from "@/lib/util";
@@ -28,7 +29,7 @@ async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"]
         <form action={addHint.bind(null, id)} className="grid gap-3">
           <textarea name="body" required rows={3} className="input" placeholder="F.eks. Ta med noe du tåler å bli våt i 💦" />
           <div><label className="label">Publiser (norsk tid)</label><input type="datetime-local" name="publish_at" className="input" /></div>
-          <button className="btn">Lagre hint</button>
+          <SubmitButton className="btn">Lagre hint</SubmitButton>
         </form>
       </section>
       <section className="card">
@@ -45,7 +46,7 @@ async function Hints({ params }: { params: PageProps<"/tur/[id]/hint">["params"]
                     {fmtDate(h.publish_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                   </p>
                 </div>
-                <form action={deleteHint.bind(null, h.id)}><button className="btn-icon" aria-label="Slett">✕</button></form>
+                <form action={deleteHint.bind(null, h.id)}><SubmitButton icon className="btn-icon" aria-label="Slett" pendingLabel="Sletter …">✕</SubmitButton></form>
               </li>
             );
           })}
