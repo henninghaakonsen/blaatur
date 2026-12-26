@@ -2,7 +2,7 @@ import { Avatar, SectionTitle } from "@/components/ui";
 import { describeCriteria, type SimpleWorkout } from "@/lib/task-rules";
 import type { TaskItem } from "@/lib/trip-tasks";
 import { fmtDate } from "@/lib/util";
-import { weeklyProgress, weeksLabel, type WeekGoal, type WeeklyProgress } from "@/lib/weekly-progress";
+import { goalText, weeklyProgress, weeksLabel, type WeeklyProgress } from "@/lib/weekly-progress";
 
 type Completion = { task_id: string; user_id: string; periods: number; profiles: { display_name: string; avatar_url: string | null } };
 type Props = {
@@ -13,12 +13,6 @@ type Props = {
   extra?: (task: TaskItem) => React.ReactNode;
 };
 
-const goalText = (g: WeekGoal) => {
-  // Rundes ned, så «150 av 150» aldri vises før målet er nådd.
-  const value = g.unit === "km" ? Math.floor(g.value * 10) / 10 : Math.floor(g.value);
-  const unit = g.unit === "økter" && g.target === 1 ? "økt" : g.unit;
-  return `${value.toLocaleString("nb-NO")} av ${g.target.toLocaleString("nb-NO")} ${unit}`;
-};
 const daysLeftText = (days: number) => (days === 0 ? "Siste dag" : `${days} ${days === 1 ? "dag" : "dager"} igjen`);
 
 /** Oppgaver som gir poeng for hver uke de klares. De blir aldri ferdige, så de har ingen vanlig hake. */

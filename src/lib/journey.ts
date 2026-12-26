@@ -3,9 +3,13 @@ import { installmentStatus, osloToday, type Installment, type InstallmentStatus 
 
 export type JourneyHint = { id: string; body: string; publish_at: string };
 
+/** En oppgave eller gruppe på datoen den starter eller slutter. Det som pågår over tid, ligger i «Pågår nå» og ikke her. */
+export type TaskStop = { id: string; href: string; title: string; sub: string; date: string; done: boolean; hidden: boolean };
+
 export type JourneyStop = { key: string; date: string } & (
   | { kind: "hint"; hint: JourneyHint; planned: boolean }
   | { kind: "payment"; installment: Installment; status: InstallmentStatus }
+  | { kind: "task"; task: TaskStop }
   | { kind: "pack" }
   | { kind: "departure" }
   | { kind: "home" }
@@ -32,12 +36,13 @@ export function foldedCount(past: JourneyStop[]): number {
   return newestHint === -1 ? keepFrom : Math.min(keepFrom, newestHint);
 }
 
-export function buildJourney({ now, trip, hints, installments = [], paid = new Set() }: {
+export function buildJourney({ now, trip, hints, installments = [], paid = new Set(), tasks = [] }: {
   now: Date;
   trip: { starts_on: string; ends_on: string };
   hints: JourneyHint[];
   installments?: Installment[];
   paid?: ReadonlySet<string>;
+  tasks?: TaskStop[];
 }): Journey {
   const today = osloToday(now);
   const stops: JourneyStop[] = [
@@ -47,6 +52,7 @@ export function buildJourney({ now, trip, hints, installments = [], paid = new S
     ...installments.map((i): JourneyStop => ({
       kind: "payment", key: `payment-${i.id}`, date: i.due_on, installment: i, status: installmentStatus(i.due_on, paid.has(i.id), today),
     })),
+    ...tasks.map((task): JourneyStop => ({ kind: "task", key: `task-${task.id}`, date: task.date, task })),
     { kind: "pack", key: "pack", date: dayBefore(trip.starts_on) },
     { kind: "departure", key: "departure", date: trip.starts_on },
     { kind: "home", key: "home", date: trip.ends_on },
