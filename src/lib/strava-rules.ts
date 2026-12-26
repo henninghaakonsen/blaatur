@@ -68,6 +68,17 @@ export function parseStravaEvent(body: unknown): StravaEvent | null {
 /** Utøveren har trukket tilbake tilgangen inne på Strava. */
 export const isDeauthorization = (e: StravaEvent) => e.object_type === "athlete" && String(e.updates.authorized) === "false";
 
+const DEFAULT_HISTORY_DAYS = 30;
+
+/**
+ * Hvor langt tilbake historikken hentes ved tilkobling: fra den tidligste sidequesten, men alltid minst 30 dager. Starter
+ * alle sidequestene fram i tid, ville «after» ellers blitt en framtidig dato, og den gir 400 fra Strava.
+ */
+export function historyStart(sidequestStarts: string[], now: number) {
+  const starts = sidequestStarts.map((d) => Date.parse(d)).filter(Number.isFinite);
+  return new Date(Math.min(now - DEFAULT_HISTORY_DAYS * DAY_MS, ...starts));
+}
+
 /** Samme grenser som workouts_sane_values i 0002_trening.sql. Én økt utenfor ville ellers stoppet hele historikken. */
 export const hasSaneValues = (a: { distance?: number; moving_time?: number; total_elevation_gain?: number }) => {
   const within = (v: number | undefined, min: number, max: number) => (v ?? 0) >= min && (v ?? 0) <= max;

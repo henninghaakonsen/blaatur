@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { after } from "next/server";
 import { createAdminClient, getUser } from "@/lib/supabase/server";
 import { backfill, connectAccount, exchangeCode, rejectPartialAccess, STRAVA_SCOPE } from "@/lib/strava";
+import { historyStart } from "@/lib/strava-rules";
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -31,15 +32,14 @@ export async function GET(request: NextRequest) {
     return back("feil");
   }
 
-  // Hent historikk fra den tidligste treningsstarten på turene brukeren er med på.
+  // Hent historikk én gang. Nye økter kommer deretter via webhook.
   after(async () => {
     const admin = createAdminClient();
     const { data: m } = await admin.from("trip_members").select("trip_id").eq("user_id", user.id);
     // Alle sidequests på turene, ikke bare de med treningsoppgaver: oppgaver kan legges til senere.
     const { data: sqs } = await admin.from("sidequests").select("starts_on")
       .in("trip_id", (m ?? []).map((r) => r.trip_id));
-    const dates = (sqs ?? []).map((r) => r.starts_on as string).sort();
-    const from = dates[0] ? new Date(dates[0]) : new Date(Date.now() - 30 * 86_400_000);
+    const from = historyStart((sqs ?? []).map((r) => r.starts_on as string), Date.now());
     await backfill(user.id, from).catch((e) => console.error("Henting av Strava-historikk feilet", e));
   });
   const res = back("koblet");

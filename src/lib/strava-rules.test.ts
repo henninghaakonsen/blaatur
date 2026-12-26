@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDeauthorization, isRevokedRefreshToken, parseStravaEvent, pausedUntil } from "./strava-rules";
+import { historyStart, isDeauthorization, isRevokedRefreshToken, parseStravaEvent, pausedUntil } from "./strava-rules";
 
 const err = (resource: string, field: string) => JSON.stringify({ message: "Bad Request", errors: [{ resource, field, code: "invalid" }] });
 
@@ -27,6 +27,17 @@ describe("pausedUntil", () => {
     expect(pausedUntil(429, h("200,2000", "5,2000", "X-ReadRateLimit"), now)).toBe(Date.UTC(2027, 0, 6)));
   it("venter til neste kvarter ved 429 uten kvoteinfo", () =>
     expect(pausedUntil(429, new Headers(), now)).toBe(Date.UTC(2027, 0, 5, 12, 15)));
+});
+
+describe("historyStart", () => {
+  const now = Date.UTC(2026, 11, 26, 6);
+  const thirtyDaysAgo = new Date(now - 30 * 86_400_000);
+
+  it("går aldri fram i tid når sidequesten ikke har startet", () =>
+    expect(historyStart(["2027-01-04", "2027-03-01"], now)).toEqual(thirtyDaysAgo));
+  it("går tilbake til den tidligste sidequesten", () =>
+    expect(historyStart(["2027-01-04", "2026-09-01"], now)).toEqual(new Date("2026-09-01")));
+  it("bruker 30 dager uten sidequests", () => expect(historyStart([], now)).toEqual(thirtyDaysAgo));
 });
 
 describe("parseStravaEvent", () => {
