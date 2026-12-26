@@ -24,7 +24,7 @@ export function SavedStart({ renderedAt }: { renderedAt: number }) {
 /** Den som er logget ut skal ikke se turene sine neste gang appen åpnes. */
 export function ForgetSavedStart() {
   useEffect(() => {
-    if ("caches" in window) forgetStart().catch(() => {});
+    forgetStart().catch(() => {});
   }, []);
   return null;
 }

@@ -25,4 +25,6 @@ export async function saveStart(signal: AbortSignal) {
   await cache.put(START_KEY, new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", [PATH_HEADER]: pathname } }));
 }
 
-export const forgetStart = () => caches.delete(START_CACHE);
+export async function forgetStart() {
+  if ("caches" in globalThis) await caches.delete(START_CACHE);
+}

@@ -85,19 +85,22 @@ describe("oppstart fra hjemskjermen", () => {
     expect(await visit("/profil")).toBeUndefined();
     expect(await visit("/", { referrer: "https://blatur.test/profil" })).toBeUndefined();
     expect(await visit("/", { mode: "cors" })).toBeUndefined();
+    expect(await visit("/", { isReloadNavigation: true })).toBeUndefined();
   });
 });
 
 describe("klikk på varsel", () => {
-  it("henter fram appen når den ble åpnet fra hjemskjermen", async () => {
+  it("henter fram den åpne appen og ber den gå til siden, selv om brukeren har gått videre", async () => {
     const focus = vi.fn();
-    matchAll.mockResolvedValue([{ url: "https://blatur.test/?apnet=1", focus }]);
+    const postMessage = vi.fn();
+    matchAll.mockResolvedValue([{ url: "https://blatur.test/tur/1", focus, postMessage }]);
     let done: Promise<unknown> | undefined;
 
-    onClick({ notification: { close: () => {}, data: { url: "/" } }, waitUntil: (p: Promise<unknown>) => { done = p; } });
+    onClick({ notification: { close: () => {}, data: { url: "/tur/1" } }, waitUntil: (p: Promise<unknown>) => { done = p; } });
     await done;
 
     expect(focus).toHaveBeenCalledOnce();
+    expect(postMessage).toHaveBeenCalledWith({ open: "/tur/1" });
     expect(openWindow).not.toHaveBeenCalled();
   });
 });
