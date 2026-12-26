@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getUser } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/supabase/server";
 import { Empty, Mountains } from "@/components/ui";
 import { GoogleLogin } from "@/components/google-login";
 import { LogoutButton } from "@/components/logout-button";
@@ -43,7 +43,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["sea
       </section>
     );
   }
-  const { supabase, user } = await getUser();
+  const { supabase, user } = await getSessionUser();
 
   if (!user) {
     return (

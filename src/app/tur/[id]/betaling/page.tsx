@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { monthlyDates, osloToday, type Installment, type Payment, type PaymentInfo } from "@/lib/payments";
 import { MyPayments } from "./my-payments";
 import { BudgetSection, InstallmentsSection, VippsSection, type Person } from "./organizer";
@@ -12,18 +12,15 @@ type Member = { user_id: string; profiles: { display_name: string; avatar_url: s
 
 async function Payments({ params }: { params: PageProps<"/tur/[id]/betaling">["params"] }) {
   const { id } = await params;
-  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
-  // RLS sørger for at deltakere bare får sin egen betalingsstatus, og aldri budsjettpostene.
-  const [installmentsRes, infoRes, paymentsRes, budgetRes, membersRes] = await Promise.all([
+  const { supabase, user } = await requireUser();
+  // RLS sørger for at deltakere bare får sin egen betalingsstatus, og aldri budsjettet.
+  const [{ trip, isOrganizer }, installmentsRes, infoRes, paymentsRes, budgetRes, membersRes] = await Promise.all([
+    getTripContext(id),
     supabase.from("payment_installments").select("id, title, amount_kr, due_on").eq("trip_id", id).order("due_on").order("created_at").returns<Installment[]>(),
     supabase.from("payment_info").select("recipient, vipps_url, vipps_number").eq("trip_id", id).maybeSingle<PaymentInfo>(),
     supabase.from("installment_payments").select("installment_id, user_id, payment_installments!inner(trip_id)").eq("payment_installments.trip_id", id).returns<Payment[]>(),
-    isOrganizer
-      ? supabase.from("trip_budgets").select("per_person_kr").eq("trip_id", id).maybeSingle<{ per_person_kr: number }>()
-      : { data: null, error: null },
-    isOrganizer
-      ? supabase.from("trip_members").select("user_id, profiles(display_name, avatar_url)").eq("trip_id", id).order("joined_at").returns<Member[]>()
-      : { data: [], error: null },
+    supabase.from("trip_budgets").select("per_person_kr").eq("trip_id", id).maybeSingle<{ per_person_kr: number }>(),
+    supabase.from("trip_members").select("user_id, profiles(display_name, avatar_url)").eq("trip_id", id).order("joined_at").returns<Member[]>(),
   ]);
   // Uten dette kunne en feil sett ut som «ikke betalt» eller «ingenting å betale».
   // Mangler bare tabellen (0007 er ikke kjørt ennå), virker resten av siden, og lagring av budsjettet forklarer hva som må gjøres.

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { getTripContext } from "@/lib/trip";
+import { getTripContext, requireUser } from "@/lib/trip";
 import { usesWorkouts, type Completion, type Sidequest, type Task } from "@/lib/sidequests";
 import { Empty } from "@/components/ui";
 import { createSidequest } from "../actions";
@@ -9,13 +9,16 @@ export default function SidequestsPage(props: PageProps<"/tur/[id]/sidequests">)
   return <Suspense fallback={<div className="card h-40 animate-pulse" />}><List params={props.params} /></Suspense>;
 }
 
+type SidequestWithTasks = Sidequest & { sidequest_tasks: Pick<Task, "id" | "points" | "rule">[] };
+
 async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["params"] }) {
   const { id } = await params;
-  const { supabase, user, trip, isOrganizer } = await getTripContext(id);
-  const { data: sqs } = await supabase.from("sidequests").select("*").eq("trip_id", id).order("sort").order("created_at").returns<Sidequest[]>();
-  const ids = (sqs ?? []).map((s) => s.id);
-  const { data: tasks } = await supabase.from("sidequest_tasks").select("id, sidequest_id, points, rule").in("sidequest_id", ids).returns<Pick<Task, "id" | "sidequest_id" | "points" | "rule">[]>();
-  const { data: mine } = await supabase.from("task_completions").select("task_id").eq("user_id", user.id).returns<Pick<Completion, "task_id">[]>();
+  const { supabase, user } = await requireUser();
+  const [{ trip, isOrganizer }, { data: sqs }, { data: mine }] = await Promise.all([
+    getTripContext(id),
+    supabase.from("sidequests").select("*, sidequest_tasks(id, points, rule)").eq("trip_id", id).order("sort").order("created_at").returns<SidequestWithTasks[]>(),
+    supabase.from("task_completions").select("task_id").eq("user_id", user.id).returns<Pick<Completion, "task_id">[]>(),
+  ]);
   const done = new Set((mine ?? []).map((c) => c.task_id));
 
   return (
@@ -23,7 +26,7 @@ async function List({ params }: { params: PageProps<"/tur/[id]/sidequests">["par
       <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-sm ring-1 ring-fjord-100">Sidequests er utfordringer fram mot turen, med oppgaver som gir poeng. Noen krysser man av selv, andre løses automatisk av treningsøkter.</p>
       {!(sqs ?? []).length && <div className="card"><Empty icon="🚩">{isOrganizer ? "Ingen sidequests ennå. Lag den første under." : "Arrangørene har ikke laget noen sidequests ennå."}</Empty></div>}
       {(sqs ?? []).map((sq) => {
-        const ts = (tasks ?? []).filter((t) => t.sidequest_id === sq.id);
+        const ts = sq.sidequest_tasks;
         const d = ts.filter((t) => done.has(t.id));
         return (
           <Link key={sq.id} href={`/tur/${id}/sidequests/${sq.id}`} className="card card-link">

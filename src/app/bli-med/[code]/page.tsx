@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/db-errors";
 
 export default function JoinPage(props: PageProps<"/bli-med/[code]">) {
@@ -16,7 +16,8 @@ export default function JoinPage(props: PageProps<"/bli-med/[code]">) {
 
 async function Join({ params }: { params: PageProps<"/bli-med/[code]">["params"] }) {
   const { code } = await params;
-  const supabase = await createClient();
+  const { supabase, user } = await getUser(); // melder på, så innloggingen bekreftes hos Supabase
+  if (!user) redirect(`/?next=${encodeURIComponent(`/bli-med/${code}`)}`);
   const { data, error } = await supabase.rpc("join_trip", { p_code: decodeURIComponent(code) });
   if (!error && data) redirect(`/tur/${data}`);
   if (error && !/ugyldig kode/.test(error.message)) {

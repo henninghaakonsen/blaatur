@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { cache } from "react";
 
 /** Supabase-klient som kjører som innlogget bruker (RLS gjelder). */
 export async function createClient() {
@@ -35,6 +36,18 @@ export function createAdminClient() {
   );
 }
 
+/**
+ * Innlogget bruker for sider som bare leser. Signaturen på tokenet sjekkes lokalt, og svaret deles av layout og side i
+ * samme forespørsel. Et tilbaketrukket token godtas til det utløper, akkurat som i RLS. Alt som endrer data bruker getUser.
+ */
+export const getSessionUser = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  return { supabase, user: claims ? { id: claims.sub, email: claims.email } : null };
+});
+
+/** Innlogget bruker, bekreftet av Supabase Auth med et nettverkskall. For handlinger og API-ruter. */
 export async function getUser() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
