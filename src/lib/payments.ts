@@ -1,4 +1,5 @@
 // Budsjett og delbetalinger. Rene funksjoner, så de kan testes uten database.
+import { fmtDate } from "@/lib/util";
 
 export type Installment = { id: string; title: string; amount_kr: number; due_on: string };
 export type Payment = { installment_id: string; user_id: string };
@@ -42,6 +43,13 @@ export function installmentStatus(dueOn: string, paid: boolean, today: string): 
   if (dueOn < today) return "overdue";
   const days = (Date.parse(dueOn) - Date.parse(today)) / 86_400_000;
   return days <= SOON_DAYS ? "soon" : "upcoming";
+}
+
+/** «Frist 15. januar», med beskjed når den er nær eller har gått ut. Ordlyden må fungere uten farge. */
+export function deadlineText(dueOn: string, status: InstallmentStatus): string {
+  const date = fmtDate(dueOn, { day: "numeric", month: "long" });
+  if (status === "overdue") return `Fristen var ${date}`;
+  return status === "soon" ? `Snart frist: ${date}` : `Frist ${date}`;
 }
 
 /** «1500», «1 500 kr», «1.500,-» → 1500. Null når det ikke er et positivt beløp i hele kroner. */
